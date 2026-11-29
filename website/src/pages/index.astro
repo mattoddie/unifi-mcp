@@ -92,7 +92,7 @@ const neighbourArcs = [28, 52, 76, 100, 124].map((r) => arc(1285, 724, r, 72));
         url: Astro.site?.href,
         codeRepository: GITHUB,
         license: "https://opensource.org/licenses/MIT",
-        runtimePlatform: "Docker",
+        runtimePlatform: ["macOS", "Linux", "Windows", "Docker"],
         author: { "@type": "Person", name: "Matt Oddie", url: "https://mattoddie.dev/" },
         isPartOf: { "@type": "WebSite", name: "MCP servers by Matt Oddie", url: "https://mcp.mattoddie.dev/" },
       })}

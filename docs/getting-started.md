@@ -5,21 +5,20 @@ This guide takes you from nothing to asking your first question about your netwo
 - [What you need](#what-you-need)
 - [1. Find your controller URL](#1-find-your-controller-url)
 - [2. Create credentials](#2-create-credentials)
-- [3. Run the server](#3-run-the-server)
-- [4. Connect your assistant](#4-connect-your-assistant)
-- [5. Ask something](#5-ask-something)
+- [3. Run the server and connect your assistant](#3-run-the-server-and-connect-your-assistant)
+  - [Option A: Homebrew (macOS or Linux)](#option-a-homebrew-macos-or-linux)
+  - [Option B: Docker (a long-running service)](#option-b-docker-a-long-running-service)
+- [4. Ask something](#4-ask-something)
 - [Next steps](#next-steps)
 
 ## What you need
 
 - **A UniFi Network controller.** This can be a UniFi OS console (Dream Machine, Cloud Gateway, Dream Router, Express, Cloud Key Gen2+, UniFi OS Server) or a self-hosted UniFi Network application (up to Network 10.6). See [Compatibility](compatibility.md) for the full list.
-- **A machine that runs Docker** and can reach the controller over the network. This could be a NAS, a home server, a Raspberry Pi 4/5 or your laptop. The image supports both `amd64` and `arm64`.
+- **A machine that can reach the controller** over the network. For one computer, install the server with Homebrew on macOS or Linux. For a long-running service that several clients share, run it in Docker on a NAS, a home server or a Raspberry Pi 4/5. The image supports both `amd64` and `arm64`.
 - **An MCP client**, such as [Claude Code](https://claude.com/claude-code), Claude Desktop, VS Code, Cursor or Codex.
 
 > [!TIP]
-> **Using Claude Desktop on a Mac or Windows PC?** You don't need Docker. Do steps 1 and 2, then install the [extension bundle](clients.md#claude-desktop) from the releases page and enter the URL and credentials in its settings, instead of steps 3 and 4.
->
-> **No Docker at all?** Each release also has plain binaries for macOS, Linux and Windows. See [Running without Docker](deployment.md#running-without-docker) and [connecting a client to the binary](clients.md#without-docker). On macOS or Linux, `brew install mattoddie/tap/unifi-mcp` installs it with Homebrew.
+> **Using Claude Desktop on a Mac or Windows PC?** There's a one-click option. Do steps 1 and 2, then install the [extension bundle](clients.md#claude-desktop) from the releases page and enter the URL and credentials in its settings, instead of step 3.
 
 ## 1. Find your controller URL
 
@@ -55,7 +54,45 @@ API keys need UniFi Network 9.0 or later on a UniFi OS console. The key has the 
 > [!IMPORTANT]
 > Ubiquiti cloud (SSO) accounts, especially those with MFA, can't log in through the API. Use a local account.
 
-## 3. Run the server
+## 3. Run the server and connect your assistant
+
+Pick one of these.
+
+### Option A: Homebrew (macOS or Linux)
+
+Your MCP client starts the server when it needs it, over stdio. There's nothing to keep running and no `MCP_AUTH_TOKEN` to set.
+
+Install it:
+
+```sh
+brew install mattoddie/tap/unifi-mcp
+```
+
+The console uses a self-signed certificate, so the server pins it rather than skipping the check. Get its fingerprint:
+
+```sh
+openssl s_client -connect 192.168.1.1:443 </dev/null 2>/dev/null | openssl x509 -noout -fingerprint -sha256
+```
+
+Then add it to **Claude Code**:
+
+```sh
+claude mcp add unifi \
+  --env UNIFI_URL=https://192.168.1.1 \
+  --env UNIFI_API_KEY=<your-api-key> \
+  --env UNIFI_TLS_FINGERPRINT=<fingerprint> \
+  -- "$(brew --prefix)/bin/unifi-mcp"
+```
+
+With a local account, use `--env UNIFI_USERNAME=…` and `--env UNIFI_PASSWORD=…` instead of the API key. [Security](security.md#about-tls-to-the-controller) covers the other ways to check the certificate.
+
+Run `claude mcp list` to check that `unifi` shows as connected. `brew upgrade` picks up new releases. For Claude Desktop, VS Code, Cursor or Codex, see [Without Docker](clients.md#without-docker). On Windows, or without Homebrew, use a [release binary](deployment.md#download-a-release-binary) in the same way.
+
+### Option B: Docker (a long-running service)
+
+Run it once on a server or NAS and connect any number of clients over HTTP.
+
+#### Start the server
 
 Create a folder and download the compose file and the example settings:
 
@@ -100,9 +137,9 @@ curl http://<docker-host>:8080/health
 ```
 
 > [!TIP]
-> `/health` only shows that the server is running. It doesn't contact the controller. Wrong credentials show up as an error the first time a tool is used, so step 5 is the real test.
+> `/health` only shows that the server is running. It doesn't contact the controller. Wrong credentials show up as an error the first time a tool is used, so step 4 is the real test.
 
-## 4. Connect your assistant
+#### Connect your assistant
 
 For **Claude Code**:
 
@@ -113,7 +150,7 @@ claude mcp add --transport http unifi http://<docker-host>:8080/mcp \
 
 Run `claude mcp list` to check that `unifi` shows as connected. For other clients, see [Connecting MCP clients](clients.md).
 
-## 5. Ask something
+## 4. Ask something
 
 Start a new conversation and try:
 
@@ -127,7 +164,7 @@ If something goes wrong, the tool's error message usually says what to fix. [Tro
 
 ## Next steps
 
-- **Let it make changes.** Set `UNIFI_ALLOW_WRITES=true`, and read [Security](security.md) first.
+- **Let it make changes.** Set `UNIFI_ALLOW_WRITES=true` (with another `--env` for Homebrew, or in `.env` for Docker), and read [Security](security.md) first.
 - **Expose fewer tools** with `UNIFI_TOOLSETS` for a faster, more focused assistant. See [Configuration](configuration.md#keeping-the-tool-list-small).
-- **Put it behind HTTPS** if it's reachable outside your LAN. See [Deployment](deployment.md#tls-with-a-reverse-proxy).
+- **Put it behind HTTPS** if you run it in Docker and it's reachable outside your LAN. See [Deployment](deployment.md#tls-with-a-reverse-proxy).
 - **Learn what it can do** in [Using unifi-mcp](usage.md) and the [tool reference](tools.md).
