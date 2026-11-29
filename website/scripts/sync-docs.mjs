@@ -32,6 +32,59 @@ const pages = new Map([
   ["SECURITY.md", "security-policy"],
 ]);
 
+/**
+ * Search-result text for the main pages, by slug. Without an entry, a page's
+ * description is its first paragraph, which often reads badly out of context.
+ * Keep descriptions under 160 characters and say what someone searching would
+ * want to find.
+ */
+const SEO = {
+  "": {
+    title: "unifi-mcp documentation: the UniFi MCP server",
+    description:
+      "Documentation for unifi-mcp, the open-source MCP server for UniFi Network: setup, MCP clients, configuration, every tool, security and troubleshooting.",
+  },
+  "getting-started": {
+    title: "Getting started with the UniFi MCP server | unifi-mcp",
+    description:
+      "Set up unifi-mcp, the UniFi MCP server, in about ten minutes: create an API key, install it with Homebrew or Docker, connect Claude and ask your first question.",
+  },
+  clients: {
+    title: "Connect Claude and other MCP clients to UniFi | unifi-mcp",
+    description:
+      "Connect unifi-mcp to Claude Code, Claude Desktop, VS Code, Cursor or Codex, over Streamable HTTP or stdio, with Homebrew, Docker or a release binary.",
+  },
+  configuration: {
+    description:
+      "Every unifi-mcp setting: controller URL, API key or local account, certificate pinning, write and delete switches, audit log, toolsets and Docker secrets.",
+  },
+  usage: {
+    description:
+      "Example questions to ask about your UniFi network, the built-in prompts, how changes and dry runs work, multiple sites and tips for good results.",
+  },
+  tools: {
+    title: "UniFi MCP tool reference | unifi-mcp",
+    description:
+      "Every unifi-mcp tool and prompt with its arguments: devices, clients, switch ports, WiFi, networks, firewall, routing, VPN, hotspot, monitoring and admin.",
+  },
+  deployment: {
+    description:
+      "Run unifi-mcp well: Docker Compose, image tags and upgrades, Homebrew and release binaries, building from source, TLS behind a reverse proxy, and hardening.",
+  },
+  security: {
+    description:
+      "How unifi-mcp keeps your UniFi network safe: read-only by default, least-privilege accounts, certificate pinning, dry runs, audit logs and safe write setups.",
+  },
+  compatibility: {
+    description:
+      "UniFi controllers that unifi-mcp supports: UniFi OS consoles (UDM, UCG, UDR, UX, Cloud Key Gen2+), UniFi OS Server and self-hosted Network up to 10.6.",
+  },
+  troubleshooting: {
+    description:
+      "Fix common unifi-mcp problems: clients that can't connect, login and permission errors, certificate errors, missing tools, and changes that don't take effect.",
+  },
+};
+
 const ALERTS = {
   NOTE: "note",
   TIP: "tip",
@@ -101,11 +154,18 @@ function convert(file, slug) {
   const firstParagraph = md.split("\n\n").find((p) => p.trim() && !/^[#|<:`-]/.test(p.trim()));
   let description = firstParagraph ? plain(firstParagraph) : "";
   if (description.length > 160) description = `${description.slice(0, 157).replace(/\s+\S*$/, "")}…`;
+  const seo = SEO[slug] ?? {};
+  if (seo.description) {
+    if (seo.description.length > 160) throw new Error(`${file}: SEO description is over 160 characters`);
+    description = seo.description;
+  }
 
   const frontmatter = [
     "---",
     `title: ${JSON.stringify(title)}`,
     description && `description: ${JSON.stringify(description)}`,
+    // Starlight lets a page's own <title> replace the default "Title | unifi-mcp".
+    seo.title && `head:\n  - tag: title\n    content: ${JSON.stringify(seo.title)}`,
     `editUrl: ${JSON.stringify(`${GITHUB}/edit/main/${file}`)}`,
     "---",
     `<!-- Generated from ${file} by scripts/sync-docs.mjs. Edit that file instead. -->`,
