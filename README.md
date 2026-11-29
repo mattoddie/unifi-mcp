@@ -6,7 +6,7 @@
 
 **Talk to your UniFi network.**
 
-An open-source [Model Context Protocol](https://modelcontextprotocol.io) server for Ubiquiti **UniFi Network**. It lets Claude and other AI assistants monitor and manage your sites, devices, clients, WiFi, firewall and more, all from one Docker container.
+An open-source [Model Context Protocol](https://modelcontextprotocol.io) server for Ubiquiti **UniFi Network**. It lets Claude and other AI assistants monitor and manage your sites, devices, clients, WiFi, firewall and more. Install it with Homebrew, run it in Docker, or add it to Claude Desktop in one click.
 
 [![CI](https://github.com/mattoddie/unifi-mcp/actions/workflows/ci.yml/badge.svg)](https://github.com/mattoddie/unifi-mcp/actions/workflows/ci.yml)
 [![Release](https://img.shields.io/github/v/release/mattoddie/unifi-mcp?sort=semver)](https://github.com/mattoddie/unifi-mcp/releases)
@@ -39,7 +39,11 @@ Ask about your network in plain English. The assistant picks from **148 tools** 
 
 ## Highlights
 
-- **🐳 Docker-first.** There's one small distroless image (`ghcr.io/mattoddie/unifi-mcp`, about 22 MB) for `linux/amd64` and `linux/arm64`. It serves Streamable HTTP for a long-running service, or stdio for `docker run -i`. For Claude Desktop there's also a one-click extension bundle (`.mcpb`) that needs no Docker, and each release has plain binaries for macOS, Linux and Windows on `amd64` and `arm64`.
+- **📦 Install it your way.** It's a single static binary with no dependencies:
+  - `brew install mattoddie/tap/unifi-mcp` on macOS or Linux.
+  - A small distroless Docker image (`ghcr.io/mattoddie/unifi-mcp`, about 22 MB) for `linux/amd64` and `linux/arm64`, serving Streamable HTTP for a long-running service.
+  - A one-click extension bundle (`.mcpb`) for Claude Desktop.
+  - Plain binaries for macOS, Linux and Windows on `amd64` and `arm64`.
 - **🛡️ Safe by default.** The server is read-only unless you turn on writes, and deleting configuration needs a second switch. Destructive tools are labelled so your MCP client asks before running them, and passwords and keys are redacted from output.
 - **🔍 Preview and audit.** Every write tool takes `dry_run: true` to show the request it would send, with a field-level diff of what would change, without changing anything. `UNIFI_AUDIT_LOG` records each change in a JSON Lines audit log.
 - **🧰 Broad coverage.** It covers 14 toolsets: devices, clients, switch ports and PoE, WiFi, networks and VLANs, WAN, DNS, legacy and zone-based firewall, traffic rules and routes, IDS/IPS, VPN, RADIUS, hotspot vouchers, statistics, logs, admins and backups.
@@ -49,11 +53,37 @@ Ask about your network in plain English. The assistant picks from **148 tools** 
 
 ## Quick start
 
-You need Docker, a UniFi controller and an MCP client such as [Claude Code](https://claude.com/claude-code).
+You need a UniFi controller and an MCP client such as [Claude Code](https://claude.com/claude-code).
 
 **1. Get credentials.** On a UniFi OS console, create an API key: **UniFi Network → Settings → Control Plane → Integrations → Create API Key**. On older controllers, use a [local account](docs/getting-started.md#2-create-credentials) instead.
 
-**2. Start the server.**
+**2. Get the controller's certificate fingerprint.** UniFi consoles use a self-signed certificate, so the server pins it rather than skipping the check:
+
+```sh
+openssl s_client -connect 192.168.1.1:443 </dev/null 2>/dev/null | openssl x509 -noout -fingerprint -sha256
+```
+
+**3. Install and connect.** Pick one of these.
+
+### With Homebrew (macOS or Linux)
+
+Your MCP client starts the server when it needs it, over stdio. There's nothing to keep running and no token to set.
+
+```sh
+brew install mattoddie/tap/unifi-mcp
+
+claude mcp add unifi \
+  --env UNIFI_URL=https://192.168.1.1 \
+  --env UNIFI_API_KEY=<your-api-key> \
+  --env UNIFI_TLS_FINGERPRINT=<fingerprint> \
+  -- "$(brew --prefix)/bin/unifi-mcp"
+```
+
+Now ask *"How's my network doing?"* in Claude Code. `brew upgrade` picks up new releases. For Claude Desktop, VS Code, Cursor or Codex, see [Without Docker](docs/clients.md#without-docker).
+
+### With Docker (a long-running service)
+
+Run it once on a server or NAS and connect any number of clients over HTTP.
 
 ```sh
 mkdir unifi-mcp && cd unifi-mcp
@@ -64,18 +94,12 @@ curl -fsSL https://raw.githubusercontent.com/mattoddie/unifi-mcp/main/example.en
 # Recommended: pin it with UNIFI_TLS_FINGERPRINT (see docs/security.md). example.env sets
 # UNIFI_VERIFY_SSL=false, which skips the check: remove it once the fingerprint is set.
 docker compose up -d
-```
 
-**3. Connect your assistant.**
-
-```sh
 claude mcp add --transport http unifi http://<docker-host>:8080/mcp \
   --header "Authorization: Bearer <MCP_AUTH_TOKEN>"
 ```
 
-Now ask *"How's my network doing?"* in Claude Code.
-
-Using **Claude Desktop, VS Code, Cursor or Codex**? See [Connecting MCP clients](docs/clients.md). Prefer not to run a service? Use [stdio mode](docs/clients.md#stdio-mode) with `docker run -i`, or a [release binary](docs/deployment.md#running-without-docker) without Docker. On macOS or Linux: `brew install mattoddie/tap/unifi-mcp`.
+For other clients, see [Connecting MCP clients](docs/clients.md). Docker also has a [stdio mode](docs/clients.md#stdio-mode) with `docker run -i`.
 
 ### Claude Desktop in one click
 
@@ -85,7 +109,7 @@ unifi-mcp is also listed in the [MCP Registry](https://registry.modelcontextprot
 
 ## Turning on changes
 
-Out of the box the assistant can look but not touch. To let it make changes, add these to `.env` and run `docker compose up -d`:
+Out of the box the assistant can look but not touch. To let it make changes, set these variables. With Homebrew, add them as more `--env` options to `claude mcp add`, or to `env` in your client's config. With Docker, add them to `.env` and run `docker compose up -d`.
 
 ```sh
 UNIFI_ALLOW_WRITES=true      # restart devices, block clients, edit WiFi/firewall/networks…
