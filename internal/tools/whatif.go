@@ -4,8 +4,9 @@ package tools
 // firewall. It works out the source and destination zones of a connection
 // from the networks' subnets, then walks the zone policies between them in
 // order and reports the first one that matches. Criteria it can't evaluate
-// offline (apps, domains, regions, schedules, object groups) make a policy
-// "maybe", and those are reported instead of being guessed.
+// offline (apps, domains, regions, schedules) make a policy
+// "maybe", and those are reported instead of being guessed. IP and port
+// groups are looked up in the firewall groups and evaluated.
 
 import (
 	"context"
@@ -148,8 +149,74 @@ func negate(t tri, on bool) tri {
 	return yes - t
 }
 
+// firewallGroups indexes the firewall groups (rest/firewallgroup) by _id; nil
+// when they couldn't be read.
+type firewallGroups map[string]*Obj
+
+func indexGroups(list []any) firewallGroups {
+	g := firewallGroups{}
+	for _, x := range list {
+		o := asObj(x)
+		if id := sval(o.Get("_id")); id != "" {
+			g[id] = o
+		}
+	}
+	return g
+}
+
+// lookup finds a group of one of the given types, or explains why it can't.
+func (g firewallGroups) lookup(id string, types ...string) (*Obj, string) {
+	if g == nil {
+		return nil, "couldn't be checked (the firewall groups couldn't be read)"
+	}
+	grp, ok := g[id]
+	if !ok {
+		return nil, "isn't in the firewall groups"
+	}
+	gt := sval(grp.Get("group_type"))
+	for _, t := range types {
+		if gt == t {
+			return grp, ""
+		}
+	}
+	return nil, "has type " + gt + ", not " + strings.Join(types, " or ")
+}
+
+func groupLabel(grp *Obj, id string) string {
+	if name := sval(grp.Get("name")); name != "" {
+		return fmt.Sprintf("%q", name)
+	}
+	return id
+}
+
+func groupMembers(grp *Obj) []string {
+	out := []string{}
+	for _, m := range arr(grp.Get("group_members")) {
+		out = append(out, sval(m))
+	}
+	return out
+}
+
+// matchIPGroup matches an address against an address group's members.
+func matchIPGroup(side, id string, ip netip.Addr, groups firewallGroups) (tri, string) {
+	types := []string{"address-group"}
+	if ip.Is6() {
+		types = []string{"ipv6-address-group"}
+	}
+	grp, why := groups.lookup(id, types...)
+	if grp == nil {
+		return maybe, side + " IP group " + id + " " + why
+	}
+	t := no
+	for _, m := range groupMembers(grp) {
+		t = max(t, ipSpecMatches(ip, m))
+	}
+	return t, side + " IP group " + groupLabel(grp, id) + " has members that couldn't be parsed"
+}
+
 // matchEndpoint evaluates one side (source or destination) of a zone policy.
-func matchEndpoint(v *verdict, side string, e *Obj, h *pathHost, port int) {
+// port is that side's port (0 when unknown).
+func matchEndpoint(v *verdict, side string, e *Obj, h *pathHost, port int, groups firewallGroups) {
 	if e == nil {
 		return
 	}
@@ -159,8 +226,13 @@ func matchEndpoint(v *verdict, side string, e *Obj, h *pathHost, port int) {
 	switch target {
 	case "ANY":
 	case "IP":
-		if ojson.StrictEq(g("matching_target_type"), "OBJECT") || ojson.Truthy(g("ip_group_id")) {
-			v.add(maybe, side+" matches an IP group ("+sval(g("ip_group_id"))+"), which isn't evaluated")
+		if id := sval(g("ip_group_id")); id != "" {
+			t, reason := matchIPGroup(side, id, h.ip, groups)
+			v.add(negate(t, opposite), reason)
+			break
+		}
+		if ojson.StrictEq(g("matching_target_type"), "OBJECT") {
+			v.add(maybe, side+" matches an IP object without a group ID, which isn't evaluated")
 			break
 		}
 		t := no
@@ -198,19 +270,35 @@ func matchEndpoint(v *verdict, side string, e *Obj, h *pathHost, port int) {
 	switch pmt {
 	case "ANY":
 	case "SPECIFIC":
-		if side == "source" {
-			v.add(maybe, "source port "+sval(g("port"))+" (the client's source port isn't known)")
+		v.add(negate(portSpecMatches(port, sval(g("port"))), oppositePorts), portReason(side, "port "+sval(g("port")), port))
+	default:
+		id := sval(g("port_group_id"))
+		if id == "" {
+			v.add(maybe, side+" matches ports by "+strings.ToLower(pmt)+", which isn't evaluated")
 			break
 		}
-		t := portSpecMatches(port, sval(g("port")))
-		reason := "destination port " + sval(g("port"))
-		if port == 0 {
-			reason += " (no port given)"
+		grp, why := groups.lookup(id, "port-group")
+		if grp == nil {
+			v.add(maybe, side+" port group "+id+" "+why)
+			break
 		}
-		v.add(negate(t, oppositePorts), reason)
-	default:
-		v.add(maybe, side+" matches a port group ("+sval(g("port_group_id"))+"), which isn't evaluated")
+		spec := strings.Join(groupMembers(grp), ",")
+		v.add(negate(portSpecMatches(port, spec), oppositePorts), portReason(side, "port group "+groupLabel(grp, id)+" ("+spec+")", port))
 	}
+}
+
+// portReason explains a port criterion that came out as maybe.
+func portReason(side, what string, port int) string {
+	reason := side + " " + what
+	switch {
+	case port != 0:
+		reason += " has entries that couldn't be parsed"
+	case side == "source":
+		reason += " (no source_port given)"
+	default:
+		reason += " (no port given)"
+	}
+	return reason
 }
 
 // matchProtocol compares a policy's protocol with the connection's.
@@ -241,7 +329,7 @@ func matchProtocol(policy, proto string, v6 bool) tri {
 }
 
 // matchPolicy evaluates a zone policy against a new connection.
-func matchPolicy(p *Obj, src, dst *pathHost, proto string, port int) *verdict {
+func matchPolicy(p *Obj, src, dst *pathHost, proto string, srcPort, port int, groups firewallGroups) *verdict {
 	v := newVerdict()
 	v6 := src.ip.Is6()
 	v.add(matchProtocol(sval(p.Get("protocol")), proto, v6), "")
@@ -274,8 +362,8 @@ func matchPolicy(p *Obj, src, dst *pathHost, proto string, port int) *verdict {
 	}
 	src0, _ := ojson.AsObj(p.Get("source"))
 	dst0, _ := ojson.AsObj(p.Get("destination"))
-	matchEndpoint(v, "source", src0, src, 0)
-	matchEndpoint(v, "destination", dst0, dst, port)
+	matchEndpoint(v, "source", src0, src, srcPort, groups)
+	matchEndpoint(v, "destination", dst0, dst, port, groups)
 	if s := nonDefaultSchedule(p.Get("schedule")); !ojson.IsUndefined(s) {
 		v.add(maybe, "only applies on its schedule ("+sval(ojson.Get(s, "mode"))+")")
 	}
@@ -369,7 +457,7 @@ func registerFirewallWhatIf(c *Context) {
 	c.add(Def{
 		Toolset: "firewall", Name: "unifi_check_firewall_path", Title: "Check which firewall policy applies",
 		Description: "Read-only \"what if\": for a new connection from source to destination (and destination port), work out the source and destination zones from the networks' subnets (addresses outside every local subnet are in the External zone), then walk the enabled zone-based firewall policies between those zones in index order and report the first that matches, so the verdict (ALLOW, BLOCK or REJECT). " +
-			"Policies that might match first but can't be evaluated from addresses (apps, domains, regions, IP or port groups, schedules) are listed under may_match_first, and when one of them is listed the verdict is only certain if it doesn't match. Traffic rules that match the source and destination are listed too. " +
+			"IP and port groups are looked up and evaluated. Policies that might match first but can't be evaluated from addresses (apps, domains, regions, schedules, or a source port when source_port isn't given) are listed under may_match_first, and when one of them is listed the verdict is only certain if it doesn't match. Traffic rules that match the source and destination are listed too. " +
 			"It reads the configuration only: no traffic is sent, and the controller's own evaluation can differ in details. Network 9.0+ (zone-based firewall).",
 		Input: props(
 			siteArg(),
@@ -377,6 +465,7 @@ func registerFirewallWhatIf(c *Context) {
 			P("destination", Str().MinLen(1).D("Destination IP address, or the MAC address of a connected client")),
 			P("protocol", Enum("tcp", "udp", "icmp").Opt().D("Protocol (default tcp)")),
 			P("port", Int().Min(1).Max(65535).Opt().D("Destination port (tcp/udp). Without it, policies that match specific ports are reported as may_match_first.")),
+			P("source_port", Int().Min(1).Max(65535).Opt().D("Source port (tcp/udp), for policies that match on the source port, e.g. replies from UDP 5353. Without it, those policies are reported as may_match_first.")),
 			P("source_zone_id", Str().Opt().D("Use this zone for the source instead of working it out (v2 _id from unifi_list_firewall_zones), e.g. the Gateway zone")),
 			P("destination_zone_id", Str().Opt().D("Use this zone for the destination instead of working it out, e.g. the Gateway zone for the gateway's own services")),
 		),
@@ -466,15 +555,23 @@ func registerFirewallWhatIf(c *Context) {
 			if proto == "" {
 				proto = "tcp"
 			}
-			port := 0
-			// The schema limits port to an integer from 1 to 65535.
-			if n, err := strconv.Atoi(sval(a.Get("port"))); err == nil && proto != "icmp" && n >= 1 && n <= 65535 {
-				port = n
+			// The schema limits ports to integers from 1 to 65535.
+			portArg := func(name string) int {
+				if n, err := strconv.Atoi(sval(a.Get(name))); err == nil && proto != "icmp" && n >= 1 && n <= 65535 {
+					return n
+				}
+				return 0
 			}
+			port, srcPort := portArg("port"), portArg("source_port")
 
 			policies, err := v2List(ctx, client, s, "firewall-policies")
 			if err != nil {
 				return nil, err
+			}
+			// Without the groups, policies that use them stay "maybe".
+			var groups firewallGroups
+			if groupList, err := restList(ctx, client, s, "firewallgroup"); err == nil {
+				groups = indexGroups(groupList)
 			}
 			srcZone, dstZone := src.zone.Get("_id"), dst.zone.Get("_id")
 			candidates := ojson.Filter(policies, func(p any) bool {
@@ -493,7 +590,7 @@ func registerFirewallWhatIf(c *Context) {
 			verdictAction := "unknown"
 			for _, p := range candidates {
 				po := asObj(p)
-				v := matchPolicy(po, src, dst, proto, port)
+				v := matchPolicy(po, src, dst, proto, srcPort, port, groups)
 				if v.result == maybe {
 					mayMatch = append(mayMatch, brief(po).Set("unknown", ojson.Strings(v.reasons)))
 				}
@@ -527,6 +624,7 @@ func registerFirewallWhatIf(c *Context) {
 				"source", src.summary(),
 				"destination", dst.summary(),
 				"protocol", proto,
+				"source_port", ojson.If(srcPort > 0, float64(srcPort), U),
 				"port", ojson.If(port > 0, float64(port), U),
 				"verdict", verdictAction,
 				"decided_by", decided,

@@ -1443,7 +1443,7 @@ Delete an object-oriented network policy.
 
 🟢 read
 
-Read-only "what if": for a new connection from source to destination (and destination port), work out the source and destination zones from the networks' subnets (addresses outside every local subnet are in the External zone), then walk the enabled zone-based firewall policies between those zones in index order and report the first that matches, so the verdict (ALLOW, BLOCK or REJECT). Policies that might match first but can't be evaluated from addresses (apps, domains, regions, IP or port groups, schedules) are listed under may_match_first, and when one of them is listed the verdict is only certain if it doesn't match. Traffic rules that match the source and destination are listed too. It reads the configuration only: no traffic is sent, and the controller's own evaluation can differ in details. Network 9.0+ (zone-based firewall).
+Read-only "what if": for a new connection from source to destination (and destination port), work out the source and destination zones from the networks' subnets (addresses outside every local subnet are in the External zone), then walk the enabled zone-based firewall policies between those zones in index order and report the first that matches, so the verdict (ALLOW, BLOCK or REJECT). IP and port groups are looked up and evaluated. Policies that might match first but can't be evaluated from addresses (apps, domains, regions, schedules, or a source port when source_port isn't given) are listed under may_match_first, and when one of them is listed the verdict is only certain if it doesn't match. Traffic rules that match the source and destination are listed too. It reads the configuration only: no traffic is sent, and the controller's own evaluation can differ in details. Network 9.0+ (zone-based firewall).
 
 | Argument | Type | Required | Description |
 |---|---|---|---|
@@ -1452,6 +1452,7 @@ Read-only "what if": for a new connection from source to destination (and destin
 | `destination` | string | yes | Destination IP address, or the MAC address of a connected client |
 | `protocol` | `"tcp"` \| `"udp"` \| `"icmp"` |  | Protocol (default tcp) |
 | `port` | integer |  | Destination port (tcp/udp). Without it, policies that match specific ports are reported as may_match_first. |
+| `source_port` | integer |  | Source port (tcp/udp), for policies that match on the source port, e.g. replies from UDP 5353. Without it, those policies are reported as may_match_first. |
 | `source_zone_id` | string |  | Use this zone for the source instead of working it out (v2 _id from unifi_list_firewall_zones), e.g. the Gateway zone |
 | `destination_zone_id` | string |  | Use this zone for the destination instead of working it out, e.g. the Gateway zone for the gateway's own services |
 
@@ -2103,7 +2104,7 @@ List access points your APs can hear (neighbours and ones flagged as rogue), str
 
 🟢 read
 
-Read one class of the v2 system log (Network 8+), paged (default 50 entries from the last 168 hours): device-alert (default), client-alert, admin-activity (logins and config changes), update-alert, threat-alert (IPS/honeypot), vpn-alert, triggers (traffic/firewall rule hits) or next-ai-alert. Entries have time, key, category, severity, title, message, device and client. unifi_list_events reads the classic event log.
+Read one class of the v2 system log (Network 8+), paged (default 50 entries from the last 168 hours): device-alert (default), client-alert, admin-activity (logins and config changes), update-alert, threat-alert (IPS/honeypot), vpn-alert, triggers (firewall policy and traffic rule hits; on Network 10.6+, where that class is gone, read from the full log and filtered here) or next-ai-alert. Entries have time, key, category, severity, title, message, device and client. unifi_list_events reads the classic event log.
 
 | Argument | Type | Required | Description |
 |---|---|---|---|
