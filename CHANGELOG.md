@@ -6,6 +6,15 @@ For unifi-mcp, the "public API" is the set of tool names, their arguments and th
 
 ## [Unreleased]
 
+### Added
+
+- `unifi_check_firewall_path` evaluates IP groups and port groups ("IP Lists" and "Port Lists" in the UI). A policy that uses one now gives a certain answer instead of being listed under `may_match_first`. A group that can't be found, or has members that can't be parsed, still makes the policy a "maybe" and says why. ([#71](https://github.com/mattoddie/unifi-mcp/issues/71))
+- `unifi_check_firewall_path` has an optional `source_port`, for policies that match on the source port (such as replies from UDP 5353 for mDNS or 5540 for Matter). Without it, those policies are still listed under `may_match_first`. ([#71](https://github.com/mattoddie/unifi-mcp/issues/71))
+
+### Fixed
+
+- `unifi_get_system_log` with `class: triggers` failed with HTTP 404 on Network 10.6 and later, where that log class is gone. It now reads the firewall policy and traffic rule hits from the full system log instead: `SECURITY` entries other than IPS threats and honeypot alerts, which are in `threat-alert`. ([#70](https://github.com/mattoddie/unifi-mcp/issues/70))
+
 ## [0.9.4] - 2026-11-27
 
 This release fixes setting a fixed IP for a client that connected recently. No tool or argument names change. unifi-mcp has 148 tools (60 read, 59 write and 29 delete) and 5 prompts.

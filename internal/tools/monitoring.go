@@ -2,6 +2,7 @@ package tools
 
 import (
 	"context"
+	"errors"
 	"fmt"
 	"math"
 	"regexp"
@@ -129,6 +130,56 @@ func v2Alarms(ctx context.Context, client *unifi.Client, a Args, site string, l 
 		res.Set("total", serverTotal)
 	}
 	return res, nil
+}
+
+// isRuleHit reports whether a v2 system log entry is a firewall policy or
+// traffic rule hit: a SECURITY entry that isn't an IPS threat or honeypot alert
+// (those are the threat-alert class).
+func isRuleHit(e any) bool {
+	key := strings.ToUpper(sval(ojson.Get(e, "key")))
+	return ojson.StrictEq(ojson.Get(e, "category"), "SECURITY") && !strings.Contains(key, "THREAT") && !strings.Contains(key, "HONEYPOT")
+}
+
+// maxRuleHitScan caps how many system log entries the triggers fallback reads.
+const maxRuleHitScan = 5000
+
+// v2RuleHits reads firewall and traffic rule hits from system-log/all, for
+// Network 10.6 and later, where system-log/triggers is gone (HTTP 404). The
+// server can't filter by category, so it pages through the log, keeps the rule
+// hits and returns page `page` of `pageSize` of them.
+// total is the number of hits when the whole window was read, else undefined;
+// capped says the search stopped at maxRuleHitScan entries.
+func v2RuleHits(ctx context.Context, client *unifi.Client, site string, start, end, page, pageSize float64) (hits []any, total any, capped bool, err error) {
+	want := (page + 1) * pageSize
+	const chunk = 500
+	scanned := 0.0
+	exhausted := false
+	for p := 0.0; float64(len(hits)) < want; p++ {
+		if scanned >= maxRuleHitScan {
+			capped = true
+			break
+		}
+		body := ojson.New("severities", ojson.Strings(alarmSeverities), "timestampFrom", start, "timestampTo", end, "type", "GENERAL", "pageNumber", p, "pageSize", float64(chunk))
+		res, err := client.V2PostRead(ctx, site, "system-log/all", body)
+		if err != nil {
+			return nil, nil, false, err
+		}
+		got := logEntries(res)
+		scanned += float64(len(got))
+		hits = append(hits, ojson.Filter(got, isRuleHit)...)
+		serverTotal := ojson.Coalesce(ojson.Get(res, "total_element_count"), ojson.Get(res, "totalElementCount"))
+		if len(got) < chunk || (ojson.Truthy(serverTotal) && scanned >= ojson.ToNumber(serverTotal)) {
+			exhausted = true
+			break
+		}
+	}
+	total = U
+	if exhausted {
+		total = float64(len(hits))
+	}
+	from := int(math.Min(page*pageSize, float64(len(hits))))
+	to := int(math.Min(want, float64(len(hits))))
+	return hits[from:to], total, capped, nil
 }
 
 // sortDesc sorts by a numeric field, newest (largest) first; missing values count as fallback.
@@ -428,7 +479,7 @@ func registerMonitoring(c *Context) {
 
 	c.add(Def{
 		Toolset: "monitoring", Name: "unifi_get_system_log", Title: "Get system log",
-		Description: "Read one class of the v2 system log (Network 8+), paged (default 50 entries from the last 168 hours): device-alert (default), client-alert, admin-activity (logins and config changes), update-alert, threat-alert (IPS/honeypot), vpn-alert, triggers (traffic/firewall rule hits) or next-ai-alert. Entries have time, key, category, severity, title, message, device and client. unifi_list_events reads the classic event log.",
+		Description: "Read one class of the v2 system log (Network 8+), paged (default 50 entries from the last 168 hours): device-alert (default), client-alert, admin-activity (logins and config changes), update-alert, threat-alert (IPS/honeypot), vpn-alert, triggers (firewall policy and traffic rule hits; on Network 10.6+, where that class is gone, read from the full log and filtered here) or next-ai-alert. Entries have time, key, category, severity, title, message, device and client. unifi_list_events reads the classic event log.",
 		Input: props(
 			siteArg(),
 			P("class", Enum("device-alert", "client-alert", "admin-activity", "update-alert", "threat-alert", "vpn-alert", "triggers", "next-ai-alert").Opt().D("Log class (default device-alert)")),
@@ -445,17 +496,35 @@ func registerMonitoring(c *Context) {
 			end := nowMs()
 			start := end - a.NumOr("hours", 168)*3600000
 			page := a.NumOr("page", 0)
-			res, err := client.V2PostRead(ctx, c.site(a), "system-log/"+cls, systemLogPayload(cls, start, end, page, a.NumOr("page_size", 50)))
-			if err != nil {
+			pageSize := a.NumOr("page_size", 50)
+			res, err := client.V2PostRead(ctx, c.site(a), "system-log/"+cls, systemLogPayload(cls, start, end, page, pageSize))
+			var entries []any
+			var total, source any = U, U
+			var apiErr *unifi.Error
+			capped := false
+			switch {
+			case err != nil && cls == "triggers" && errors.As(err, &apiErr) && apiErr.Status == 404:
+				// Network 10.6+ has no triggers class; the hits are in system-log/all.
+				entries, total, capped, err = v2RuleHits(ctx, client, c.site(a), start, end, page, pageSize)
+				if err != nil {
+					return nil, err
+				}
+				source = "v2 system-log (all), SECURITY entries other than threats"
+			case err != nil:
 				return nil, err
+			default:
+				entries = logEntries(res)
+				total = ojson.Coalesce(ojson.Get(res, "totalElementCount"), ojson.Get(res, "total_element_count"), ojson.Get(res, "total"))
 			}
-			entries := logEntries(res)
-			total := ojson.Coalesce(ojson.Get(res, "totalElementCount"), ojson.Get(res, "total_element_count"), ojson.Get(res, "total"))
 			var shown any = entries
 			if !a.Truthy("raw") {
 				shown = mapObjs(entries, func(e *Obj) any { return summarizeLogEntry(e) })
 			}
-			return unifi.Compact("class", cls, "page", page, "total", total, "returned", len(entries), "items", shown), nil
+			out := unifi.Compact("class", cls, "source", source, "page", page, "total", total, "returned", len(entries), "items", shown)
+			if capped {
+				out.Set("note", fmt.Sprintf("Only the newest %d log entries were searched; use a shorter hours window to see older hits.", maxRuleHitScan))
+			}
+			return out, nil
 		},
 	})
 

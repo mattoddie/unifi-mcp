@@ -1,7 +1,9 @@
 package tools
 
 import (
+	"fmt"
 	"net/url"
+	"strings"
 	"testing"
 
 	"github.com/mattoddie/unifi-mcp/internal/ojson"
@@ -428,4 +430,52 @@ func TestListAdminsRefusedOnUniFiOS(t *testing.T) {
 	msg := env.callErr("unifi_list_admins", nil)
 	contains(t, "keeps controller error", msg, "api.err.Invalid")
 	contains(t, "explains", msg, "UniFi OS")
+}
+
+func TestSystemLogTriggersFallBack(t *testing.T) {
+	env := startMock(t, toolOptions(false, false))
+	entry := func(i int, key, category string) string {
+		return fmt.Sprintf(`{"id":"e%d","timestamp":%d,"key":%q,"category":%q,"severity":"MEDIUM","title_raw":"Blocked by Firewall"}`, i, 1700000000000-i, key, category)
+	}
+	var page0, page1 []string
+	for i := 0; i < 500; i++ {
+		key, cat := "TRAFFIC_BLOCKED_KNOWN_SOURCE_CLIENT", "SECURITY"
+		switch i % 4 {
+		case 1:
+			key = "THREAT_DETECTED_V3"
+		case 2:
+			key, cat = "CLIENT_CONNECTED_WIRELESS_2", "CLIENT_DEVICES"
+		}
+		page0 = append(page0, entry(i, key, cat))
+	}
+	page1 = append(page1, entry(500, "TRAFFIC_BLOCKED_KNOWN_SOURCE_CLIENT_AND_DESTINATION_DEVICE", "SECURITY"), entry(501, "HONEYPOT_DETECTED", "SECURITY"))
+	env.mock.
+		On("POST", `^/v2/api/site/default/system-log/triggers$`, fixed(404, js(`{"error":"not found"}`))).
+		On("POST", `^/v2/api/site/default/system-log/all$`, func(body any, _ []string, _ url.Values) (int, any) {
+			data := page0
+			if ojson.ToNumber(get(body, "pageNumber")) == 1 {
+				data = page1
+			}
+			return 200, js(`{"data":[` + strings.Join(data, ",") + `],"total_element_count":502}`)
+		})
+
+	// 250 rule hits on the first server page (i%4 is 0 or 3) and one on the second.
+	res := env.call("unifi_get_system_log", `{"class":"triggers","page":2,"page_size":100}`)
+	eq(t, "source", get(res, "source"), "v2 system-log (all), SECURITY entries other than threats")
+	eq(t, "total", get(res, "total"), 251.0)
+	eq(t, "returned", get(res, "returned"), 51.0)
+	eq(t, "last", get(res, "items", 50, "key"), "TRAFFIC_BLOCKED_KNOWN_SOURCE_CLIENT_AND_DESTINATION_DEVICE")
+	eq(t, "title", get(res, "items", 0, "title"), "Blocked by Firewall")
+	body := lastTo(env.mock, "/v2/api/site/default/system-log/all").Body
+	eq(t, "all severities", get(body, "severities"), js(`["LOW","MEDIUM","HIGH","VERY_HIGH"]`))
+
+	// The first page only needs the first server page.
+	res = env.call("unifi_get_system_log", `{"class":"triggers","page_size":10}`)
+	eq(t, "first page", get(res, "returned"), 10.0)
+	eq(t, "total not counted", get(res, "total"), nil)
+	eq(t, "no note", get(res, "note"), nil)
+
+	// Other classes don't fall back.
+	env.mock.On("POST", `^/v2/api/site/default/system-log/vpn-alert$`, fixed(404, js(`{"error":"not found"}`)))
+	contains(t, "no fallback", env.callErr("unifi_get_system_log", `{"class":"vpn-alert"}`), "HTTP 404")
 }

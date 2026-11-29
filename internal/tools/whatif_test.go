@@ -1,6 +1,7 @@
 package tools
 
 import (
+	"net/netip"
 	"testing"
 
 	"github.com/mattoddie/unifi-mcp/internal/ojson"
@@ -107,5 +108,84 @@ func TestWhatIfMatchers(t *testing.T) {
 		if got := portSpecMatches(c.port, c.spec); got != c.want {
 			t.Errorf("port %d %q: %s", c.port, c.spec, got)
 		}
+	}
+}
+
+func TestCheckFirewallPathGroups(t *testing.T) {
+	env := startMock(t, toolOptions(false, false))
+	env.mock.
+		Seed("rest", "networkconf", `[
+			{"_id":"n-lan","name":"LAN","purpose":"corporate","ip_subnet":"192.0.2.1/25"},
+			{"_id":"n-iot","name":"IoT","purpose":"corporate","ip_subnet":"192.0.2.129/26"}]`).
+		Seed("rest", "firewallgroup", `[
+			{"_id":"g-ports","name":"Server ports","group_type":"port-group","group_members":["22","5900","8765-8799"]},
+			{"_id":"g-hosts","name":"Servers","group_type":"address-group","group_members":["192.0.2.10","192.0.2.32/28"]},
+			{"_id":"g-mdns","name":"mDNS","group_type":"port-group","group_members":["5353"]}]`).
+		Seed("v2", "firewall/zone", `[
+			{"_id":"z-int","name":"Internal","zone_key":"internal","network_ids":["n-lan"]},
+			{"_id":"z-iot","name":"IoT","network_ids":["n-iot"]}]`).
+		Seed("v2", "firewall-policies", `[
+			{"_id":"p-servers","name":"IoT to servers","action":"ALLOW","enabled":true,"index":10000,"protocol":"tcp","source":{"zone_id":"z-iot","matching_target":"ANY"},"destination":{"zone_id":"z-int","matching_target":"IP","matching_target_type":"OBJECT","ip_group_id":"g-hosts","port_matching_type":"OBJECT","port_group_id":"g-ports"}},
+			{"_id":"p-block","name":"Block IoT","action":"BLOCK","enabled":true,"index":20000,"source":{"zone_id":"z-iot","matching_target":"ANY"},"destination":{"zone_id":"z-int","matching_target":"ANY"}},
+			{"_id":"p-gone","name":"Missing group","action":"ALLOW","enabled":true,"index":10000,"source":{"zone_id":"z-int","matching_target":"ANY"},"destination":{"zone_id":"z-iot","matching_target":"ANY","port_matching_type":"OBJECT","port_group_id":"g-nope"}},
+			{"_id":"p-mdns","name":"mDNS replies","action":"ALLOW","enabled":true,"index":10001,"protocol":"udp","source":{"zone_id":"z-int","matching_target":"ANY","port_matching_type":"OBJECT","port_group_id":"g-mdns"},"destination":{"zone_id":"z-iot","matching_target":"ANY"}},
+			{"_id":"p-matter","name":"Matter replies","action":"ALLOW","enabled":true,"index":10002,"protocol":"udp","source":{"zone_id":"z-int","matching_target":"ANY","port_matching_type":"SPECIFIC","port":"5540"},"destination":{"zone_id":"z-iot","matching_target":"ANY"}},
+			{"_id":"p-lanblock","name":"Block LAN to IoT","action":"BLOCK","enabled":true,"index":20000,"source":{"zone_id":"z-int","matching_target":"ANY"},"destination":{"zone_id":"z-iot","matching_target":"ANY"}}]`)
+	env.mock.On("GET", `^/api/s/default/stat/sta$`, fixed(unifitest.OK(js(`[]`))))
+
+	// A port in a range of the group, to a host in the IP group: certain ALLOW.
+	res := env.call("unifi_check_firewall_path", `{"source":"192.0.2.131","destination":"192.0.2.10","port":8765}`)
+	eq(t, "group allow", get(res, "decided_by", "id"), "p-servers")
+	eq(t, "group allow certain", get(res, "certain"), true)
+
+	// A subnet member of the IP group.
+	res = env.call("unifi_check_firewall_path", `{"source":"192.0.2.131","destination":"192.0.2.40","port":22}`)
+	eq(t, "subnet member", get(res, "decided_by", "id"), "p-servers")
+
+	// A port outside the group, and a host outside it: certain BLOCK.
+	for _, args := range []string{
+		`{"source":"192.0.2.131","destination":"192.0.2.10","port":443}`,
+		`{"source":"192.0.2.131","destination":"192.0.2.20","port":22}`,
+	} {
+		res = env.call("unifi_check_firewall_path", args)
+		eq(t, "outside group "+args, get(res, "decided_by", "id"), "p-block")
+		eq(t, "outside group certain "+args, get(res, "certain"), true)
+	}
+
+	// No port: the port group is a maybe.
+	res = env.call("unifi_check_firewall_path", `{"source":"192.0.2.131","destination":"192.0.2.10"}`)
+	eq(t, "no port", get(res, "may_match_first", 0, "unknown"), js(`["destination port group \"Server ports\" (22,5900,8765-8799) (no port given)"]`))
+
+	// The other way: a missing group stays a maybe, and source ports are only
+	// evaluated when source_port is given.
+	res = env.call("unifi_check_firewall_path", `{"source":"192.0.2.10","destination":"192.0.2.131","protocol":"udp","port":5353}`)
+	eq(t, "no source port verdict", get(res, "decided_by", "id"), "p-lanblock")
+	eq(t, "no source port maybe", get(res, "may_match_first"), js(`[
+		{"id":"p-gone","name":"Missing group","index":10000,"action":"ALLOW","unknown":["destination port group g-nope isn't in the firewall groups"]},
+		{"id":"p-mdns","name":"mDNS replies","index":10001,"action":"ALLOW","unknown":["source port group \"mDNS\" (5353) (no source_port given)"]},
+		{"id":"p-matter","name":"Matter replies","index":10002,"action":"ALLOW","unknown":["source port 5540 (no source_port given)"]}]`))
+
+	res = env.call("unifi_check_firewall_path", `{"source":"192.0.2.10","destination":"192.0.2.131","protocol":"udp","port":5353,"source_port":5353}`)
+	eq(t, "mdns", get(res, "decided_by", "id"), "p-mdns")
+	eq(t, "source port echoed", get(res, "source_port"), 5353.0)
+	eq(t, "mdns maybe", get(res, "may_match_first", 0, "id"), "p-gone")
+
+	res = env.call("unifi_check_firewall_path", `{"source":"192.0.2.10","destination":"192.0.2.131","protocol":"udp","port":40000,"source_port":5540}`)
+	eq(t, "matter", get(res, "decided_by", "id"), "p-matter")
+
+	res = env.call("unifi_check_firewall_path", `{"source":"192.0.2.10","destination":"192.0.2.131","protocol":"udp","port":40000,"source_port":1234}`)
+	eq(t, "other source port", get(res, "decided_by", "id"), "p-lanblock")
+}
+
+func TestWhatIfGroupLookup(t *testing.T) {
+	groups := indexGroups(js(`[{"_id":"g6","name":"v6","group_type":"ipv6-address-group","group_members":["2001:db8::/32"]},{"_id":"gp","group_type":"port-group","group_members":["80"]}]`).([]any))
+	if got, _ := matchIPGroup("destination", "g6", netip.MustParseAddr("2001:db8::5"), groups); got != yes {
+		t.Errorf("v6 group: %s", got)
+	}
+	if got, why := matchIPGroup("destination", "gp", netip.MustParseAddr("192.0.2.1"), groups); got != maybe || why != "destination IP group gp has type port-group, not address-group" {
+		t.Errorf("wrong type: %s %q", got, why)
+	}
+	if got, why := matchIPGroup("source", "g6", netip.MustParseAddr("192.0.2.1"), nil); got != maybe || why != "source IP group g6 couldn't be checked (the firewall groups couldn't be read)" {
+		t.Errorf("unreadable: %s %q", got, why)
 	}
 }
