@@ -4,7 +4,7 @@ import { toolsets, totals } from "../lib/tools";
 import { DESCRIPTION as description } from "../lib/llms";
 
 const GITHUB = "https://github.com/mattoddie/unifi-mcp";
-const VIDEO = { id: "yEQu6RcNSlM", title: "Talk to your UniFi network with AI: the unifi-mcp trailer", seconds: 95 };
+const VIDEO = { id: "9kTSK8mmHLQ", title: "Talk to your UniFi network with AI: the unifi-mcp trailer", seconds: 115 };
 const title = "unifi-mcp: UniFi MCP server for Claude and AI assistants";
 
 const toolsetIcons: Record<string, string> = {
@@ -105,7 +105,7 @@ const neighbourArcs = [28, 52, 76, 100, 124].map((r) => arc(1285, 724, r, 72));
         name: VIDEO.title,
         description: "Ask your UniFi network questions in plain English, and let your AI assistant fix what it finds.",
         thumbnailUrl: new URL("/trailer-poster.jpg", Astro.site).href,
-        uploadDate: "2026-11-28",
+        uploadDate: "2026-11-30",
         duration: `PT1M${VIDEO.seconds - 60}S`,
         embedUrl: `https://www.youtube-nocookie.com/embed/${VIDEO.id}`,
         contentUrl: `https://www.youtube.com/watch?v=${VIDEO.id}`,
@@ -374,7 +374,7 @@ const neighbourArcs = [28, 52, 76, 100, 124].map((r) => arc(1285, 724, r, 72));
           <a class="trailer-play" href={`https://www.youtube.com/watch?v=${VIDEO.id}`} data-video={VIDEO.id} data-title={VIDEO.title}>
             <img src="/trailer-poster.jpg" width="1280" height="720" alt="" loading="lazy" decoding="async" />
             <span class="trailer-btn" aria-hidden="true"><svg viewBox="0 0 24 24" width="30" height="30"><path fill="currentColor" d="M8 5.5v13a1 1 0 0 0 1.5.86l10.5-6.5a1 1 0 0 0 0-1.72L9.5 4.64A1 1 0 0 0 8 5.5Z" /></svg></span>
-            <span class="trailer-label">Play the trailer <span>1:35</span></span>
+            <span class="trailer-label">Play the trailer <span>1:55</span></span>
           </a>
         </div>
       </section>
