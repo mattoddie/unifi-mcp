@@ -6,6 +6,14 @@ For unifi-mcp, the "public API" is the set of tool names, their arguments and th
 
 ## [Unreleased]
 
+## [0.10.1] - 2026-12-03
+
+A maintenance release with an updated Docker base image. unifi-mcp still has 148 tools (60 read, 59 write and 29 delete) and 5 prompts.
+
+### Changed
+
+- The Docker image is built on the latest `gcr.io/distroless/static-debian13` base image.
+
 ## [0.10.0] - 2026-11-29
 
 This release makes `unifi_check_firewall_path` evaluate IP and port groups and source ports, and fixes the `triggers` system log class on Network 10.6 and later. It adds one optional argument; no tool or argument names change. unifi-mcp has 148 tools (60 read, 59 write and 29 delete) and 5 prompts.
@@ -257,7 +265,8 @@ This release fixes alarms and DPI statistics on Network 10.6 and later, and rena
 - Multi-arch Docker image (`linux/amd64`, `linux/arm64`) published to GHCR on each release, with SBOM and provenance attestation.
 - Documentation, including a tool reference generated from the code.
 
-[Unreleased]: https://github.com/mattoddie/unifi-mcp/compare/v0.10.0...HEAD
+[Unreleased]: https://github.com/mattoddie/unifi-mcp/compare/v0.10.1...HEAD
+[0.10.1]: https://github.com/mattoddie/unifi-mcp/compare/v0.10.0...v0.10.1
 [0.10.0]: https://github.com/mattoddie/unifi-mcp/compare/v0.9.4...v0.10.0
 [0.9.4]: https://github.com/mattoddie/unifi-mcp/compare/v0.9.3...v0.9.4
 [0.9.3]: https://github.com/mattoddie/unifi-mcp/compare/v0.9.2...v0.9.3
