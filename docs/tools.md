@@ -1249,7 +1249,7 @@ Delete a traffic management rule.
 
 🟢 read
 
-List QoS rules from the policy table (recent Network 9.x/10.x with a UniFi gateway): objective (LIMIT, PRIORITIZE or LIMIT_AND_PRIORITIZE), rate limits in kbps, the clients/networks they apply to and the apps, IPs, regions or domains they match.
+List QoS rules from the policy table (Network 9.x or newer with a UniFi gateway): objective (LIMIT, PRIORITIZE or LIMIT_AND_PRIORITIZE), rate limits in kbps, the clients/networks they apply to and the apps, IPs, regions or domains they match.
 
 | Argument | Type | Required | Description |
 |---|---|---|---|
@@ -1262,7 +1262,7 @@ List QoS rules from the policy table (recent Network 9.x/10.x with a UniFi gatew
 
 🟠 write · destructive
 
-Create a QoS rule (name and objective required) or update one by id; only the fields passed change. LIMIT caps bandwidth (kbps), PRIORITIZE moves matching traffic to a higher-priority queue, LIMIT_AND_PRIORITIZE does both. Source defaults to all clients and destination to any traffic on create. A rule with a low limit can make the matched traffic unusable. Recent Network 9.x/10.x with a UniFi gateway; field names were taken from Network 10.6, so use `extra` for anything else.
+Create a QoS rule (name and objective required) or update one by id; only the fields passed change. LIMIT caps bandwidth (kbps), PRIORITIZE moves matching traffic to a higher-priority queue, LIMIT_AND_PRIORITIZE does both. Source defaults to all clients and destination to any traffic on create. A rule with a low limit can make the matched traffic unusable. Network 9.x or newer with a UniFi gateway; field names were taken from Network 10.6, so use `extra` for anything else.
 
 | Argument | Type | Required | Description |
 |---|---|---|---|
@@ -2174,7 +2174,7 @@ Get the aggregated dashboard the UniFi UI shows: WAN/ISP quality history (latenc
 
 🟢 read
 
-List recent traffic flows seen by the gateway (Insights > Flows): source and destination client, IP, domain and network, app/service, allowed or blocked, risk, bytes and the policies that matched. This is an expensive query on the gateway, so it looks back 15 minutes (hours: 0.25) and returns 50 flows per page by default; narrow it with client_mac, action, risk or search (applied by the controller to app, domain, client name and more) before widening the window. Recent Network 9.x/10.x with a UniFi gateway.
+List recent traffic flows seen by the gateway (Insights > Flows): source and destination client, IP, domain and network, app/service, allowed or blocked, risk, bytes and the policies that matched. This is an expensive query on the gateway, so it looks back 15 minutes (hours: 0.25) and returns 50 flows per page by default; narrow it with client_mac, action, risk or search (applied by the controller to app, domain, client name and more) before widening the window. Network 9.x or newer with a UniFi gateway.
 
 | Argument | Type | Required | Description |
 |---|---|---|---|

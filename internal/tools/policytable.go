@@ -310,7 +310,7 @@ func registerPolicyTable(c *Context) {
 	qosList := listing{Search: []string{"name", "objective", "id", "source.client_macs", "destination.web_domains"}}
 	c.add(Def{
 		Toolset: "firewall", Name: "unifi_list_qos_rules", Title: "List QoS rules",
-		Description: "List QoS rules from the policy table (recent Network 9.x/10.x with a UniFi gateway): objective (LIMIT, PRIORITIZE or LIMIT_AND_PRIORITIZE), rate limits in kbps, the clients/networks they apply to and the apps, IPs, regions or domains they match.",
+		Description: "List QoS rules from the policy table (Network 9.x or newer with a UniFi gateway): objective (LIMIT, PRIORITIZE or LIMIT_AND_PRIORITIZE), rate limits in kbps, the clients/networks they apply to and the apps, IPs, regions or domains they match.",
 		Input:       props(siteArg(), qosList.args(), rawArg()),
 		Handler: func(ctx context.Context, a Args) (any, error) {
 			return listPolicyObjects(ctx, c, a, qosList, "qos-rules", summarizeQosRule)
@@ -322,7 +322,7 @@ func registerPolicyTable(c *Context) {
 		Description: "Create a QoS rule (name and objective required) or update one by id; only the fields passed change. " +
 			"LIMIT caps bandwidth (kbps), PRIORITIZE moves matching traffic to a higher-priority queue, LIMIT_AND_PRIORITIZE does both. " +
 			"Source defaults to all clients and destination to any traffic on create. A rule with a low limit can make the matched traffic unusable. " +
-			"Recent Network 9.x/10.x with a UniFi gateway; field names were taken from Network 10.6, so use `extra` for anything else.",
+			"Network 9.x or newer with a UniFi gateway; field names were taken from Network 10.6, so use `extra` for anything else.",
 		Gate: Write, Destructive: boolPtr(true),
 		Input: props(
 			siteArg(),

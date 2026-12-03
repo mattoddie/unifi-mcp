@@ -37,10 +37,10 @@ Ubiquiti doesn't document the classic and v2 APIs, and they change between relea
 | Content filtering | Recent Network versions with a gateway that supports it |
 | Legacy firewall rules | Network 10.6 or earlier, on sites that haven't migrated to the zone-based firewall. Firewall groups work with both models. |
 | NAT rules (`unifi_*_nat_rule*`) | Network 9.0+ with a UniFi gateway and the zone-based firewall |
-| QoS rules (`unifi_*_qos_rule*`) | Recent Network 9.x/10.x with a UniFi gateway. Field names come from Network 10.6. |
+| QoS rules (`unifi_*_qos_rule*`) | Network 9.x or newer with a UniFi gateway. Field names come from Network 10.6. |
 | Switch ACL rules (`unifi_*_acl_rule*`) | Network 9.4+ with UniFi switches that enforce them |
 | Object-oriented network policies (`unifi_*_oon_polic*`) | Network 9.4+ with a UniFi gateway |
-| Traffic flows (`unifi_list_traffic_flows`) | Recent Network 9.x/10.x with a UniFi gateway |
+| Traffic flows (`unifi_list_traffic_flows`) | Network 9.x or newer with a UniFi gateway |
 | LLDP neighbours (`unifi_list_switch_ports`) | Switches that report an LLDP table; the neighbour must send LLDP |
 | Port mirroring and link aggregation (`unifi_set_switch_port`) | Managed UniFi switches. Most allow one mirror session and up to 8 aggregation groups. |
 | Locking a client to an AP (`unifi_update_client`) | Wireless clients |
