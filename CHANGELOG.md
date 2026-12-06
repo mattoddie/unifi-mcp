@@ -6,6 +6,14 @@ For unifi-mcp, the "public API" is the set of tool names, their arguments and th
 
 ## [Unreleased]
 
+## [0.10.2] - 2026-12-06
+
+A maintenance release with updated dependencies. unifi-mcp still has 148 tools (60 read, 59 write and 29 delete) and 5 prompts.
+
+### Changed
+
+- Updated the official MCP Go SDK to 1.9.0. It now checks a prompt's required arguments itself, so leaving one out gets the SDK's error message.
+
 ## [0.10.1] - 2026-12-03
 
 A maintenance release with an updated Docker base image. unifi-mcp still has 148 tools (60 read, 59 write and 29 delete) and 5 prompts.
@@ -265,7 +273,8 @@ This release fixes alarms and DPI statistics on Network 10.6 and later, and rena
 - Multi-arch Docker image (`linux/amd64`, `linux/arm64`) published to GHCR on each release, with SBOM and provenance attestation.
 - Documentation, including a tool reference generated from the code.
 
-[Unreleased]: https://github.com/mattoddie/unifi-mcp/compare/v0.10.1...HEAD
+[Unreleased]: https://github.com/mattoddie/unifi-mcp/compare/v0.10.2...HEAD
+[0.10.2]: https://github.com/mattoddie/unifi-mcp/compare/v0.10.1...v0.10.2
 [0.10.1]: https://github.com/mattoddie/unifi-mcp/compare/v0.10.0...v0.10.1
 [0.10.0]: https://github.com/mattoddie/unifi-mcp/compare/v0.9.4...v0.10.0
 [0.9.4]: https://github.com/mattoddie/unifi-mcp/compare/v0.9.3...v0.9.4
