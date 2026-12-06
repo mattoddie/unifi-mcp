@@ -237,7 +237,8 @@ func TestPrompts(t *testing.T) {
 	if txt := health.Messages[0].Content.(*mcp.TextContent).Text; !strings.HasPrefix(txt, "Do a health check of my UniFi network.\n1. unifi_get_site_health") {
 		t.Errorf("no-site prompt: %q", txt)
 	}
-	if _, err := env.mcp.GetPrompt(context.Background(), &mcp.GetPromptParams{Name: "troubleshoot_client"}); err == nil || !strings.Contains(err.Error(), "expected string, received undefined at client") {
+	// The SDK refuses a missing required argument before the handler runs.
+	if _, err := env.mcp.GetPrompt(context.Background(), &mcp.GetPromptParams{Name: "troubleshoot_client"}); err == nil || !strings.Contains(err.Error(), `missing required argument "client"`) {
 		t.Errorf("missing required argument: %v", err)
 	}
 }
