@@ -125,7 +125,7 @@ func registerRaw(c *Context) {
 	mode := "All HTTP methods are allowed."
 	switch {
 	case !c.AllowWrites:
-		mode = "Only GET is allowed because write access is disabled (UNIFI_ALLOW_WRITES=false)."
+		mode = "Only GET is allowed because write access is disabled (UNIFI_ALLOW_WRITES=false). Some reads use POST (classic stat/* reports, v2 system-log), so they aren't available here; use the dedicated tools for those."
 	case !c.AllowDeletes:
 		mode = "DELETE, and requests that delete, forget, revoke, remove, reset, clear, purge or factory-reset something, are not allowed because delete access is disabled (UNIFI_ALLOW_DELETES=false). Classic cmd/<manager> commands must also be ones known not to delete anything."
 	}

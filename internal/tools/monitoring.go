@@ -282,9 +282,9 @@ func registerMonitoring(c *Context) {
 
 	c.add(Def{
 		Toolset: "monitoring", Name: "unifi_archive_alarms", Title: "Archive alarms",
-		Description: "Archive one alarm by ID, or all alarms when no ID is given.",
-		Gate:        Write,
-		Input:       props(siteArg(), P("id", Str().Opt().D("Alarm ID; omit to archive all alarms"))),
+		Description: "Archive one alarm by ID, or all alarms when no ID is given. Archived alarms can't be restored.",
+		Gate:        Write, Destructive: boolPtr(true),
+		Input: props(siteArg(), P("id", Str().Opt().D("Alarm ID; omit to archive all alarms"))),
 		Handler: func(ctx context.Context, a Args) (any, error) {
 			var err error
 			if a.Truthy("id") {
@@ -516,7 +516,8 @@ func registerMonitoring(c *Context) {
 				entries = logEntries(res)
 				total = ojson.Coalesce(ojson.Get(res, "totalElementCount"), ojson.Get(res, "total_element_count"), ojson.Get(res, "total"))
 			}
-			var shown any = entries
+			// Raw entries are redacted like every other raw output.
+			shown := unifi.RedactSecrets(entries)
 			if !a.Truthy("raw") {
 				shown = mapObjs(entries, func(e *Obj) any { return summarizeLogEntry(e) })
 			}
