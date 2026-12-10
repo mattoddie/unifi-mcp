@@ -27,6 +27,7 @@ The version comes **from the tag**. The code says `0.0.0-dev` in the repository,
 
 1. **Check `main` is green** on [CI](https://github.com/mattoddie/unifi-mcp/actions/workflows/ci.yml).
 2. **Update the changelog.** In a small PR titled `chore(release): v1.2.0`, move the **Unreleased** entries in [`CHANGELOG.md`](../CHANGELOG.md) under a new heading, `## [1.2.0] - YYYY-MM-DD`, and update the comparison links at the bottom. Merge it.
+   If the release adds or removes tools, also update the tool count in the social preview image, `website/public/og.png` (it's drawn by hand, so nothing else catches it).
 3. **Push the tag.** Tag the changelog commit on `main`:
 
    ```sh

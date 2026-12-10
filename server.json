@@ -1,8 +1,8 @@
 {
   "$schema": "https://static.modelcontextprotocol.io/schemas/2025-12-11/server.schema.json",
   "name": "io.github.mattoddie/unifi-mcp",
-  "title": "UniFi",
-  "description": "Manage a Ubiquiti UniFi network: devices, clients, WiFi, firewall and VPN. Read-only by default.",
+  "title": "UniFi Network (unifi-mcp)",
+  "description": "Monitor and manage your UniFi Network: devices, clients, WiFi, firewall, VPN. Read-only by default.",
   "repository": {
     "url": "https://github.com/mattoddie/unifi-mcp",
     "source": "github"

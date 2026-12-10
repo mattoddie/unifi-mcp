@@ -174,7 +174,7 @@ The sizes are the `tools/list` result the client receives, measured by starting 
 | Goal | `UNIFI_TOOLSETS` | Read-only | With writes |
 |---|---|---:|---:|
 | Monitoring only | `overview,devices,clients,monitoring` | 23 tools, 21 KB | 42 tools, 42 KB |
-| Wi-Fi admin | `overview,devices,clients,wifi,monitoring` | 24 tools, 21 KB | 44 tools, 46 KB |
+| WiFi admin | `overview,devices,clients,wifi,monitoring` | 24 tools, 21 KB | 44 tools, 46 KB |
 | Switch ports and PoE | `overview,devices,clients,switching` | 13 tools, 10 KB | 34 tools, 38 KB |
 | Firewall and security work | `overview,networks,firewall,routing,security` | 25 tools, 19 KB | 46 tools, 69 KB |
 | Guest network and vouchers | `overview,clients,hotspot,wifi` | 10 tools, 7 KB | 20 tools, 22 KB |
