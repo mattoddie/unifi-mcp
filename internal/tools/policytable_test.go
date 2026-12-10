@@ -64,7 +64,7 @@ func TestQosRules(t *testing.T) {
 
 	contains(t, "required", env.callErr("unifi_save_qos_rule", `{"name":"x"}`), "name and objective are required")
 	contains(t, "limit", env.callErr("unifi_save_qos_rule", `{"name":"x","objective":"LIMIT"}`), "needs download_limit_kbps")
-	contains(t, "one destination", env.callErr("unifi_save_qos_rule", `{"name":"x","objective":"PRIORITIZE","ips":["1.1.1.1"],"regions":["US"]}`), "only one of")
+	contains(t, "one destination", env.callErr("unifi_save_qos_rule", `{"name":"x","objective":"PRIORITIZE","ips":["198.51.100.1"],"regions":["US"]}`), "only one of")
 
 	env.call("unifi_save_qos_rule", `{"name":"Prioritise calls","objective":"PRIORITIZE","network_ids":["n1"],"app_category_ids":[13]}`)
 	body := firstTo(env.mock, "/v2/api/site/default/qos-rules", "POST").Body
@@ -95,7 +95,7 @@ func TestNatRules(t *testing.T) {
 
 	contains(t, "type", env.callErr("unifi_save_nat_rule", `{"description":"x"}`), "type is required")
 	contains(t, "dnat", env.callErr("unifi_save_nat_rule", `{"type":"DNAT","in_interface":"wan1","translated_ip":"10.0.0.6"}`), "needs a destination")
-	contains(t, "masq", env.callErr("unifi_save_nat_rule", `{"type":"MASQUERADE","out_interface":"wan1","translated_ip":"1.2.3.4"}`), "must be empty")
+	contains(t, "masq", env.callErr("unifi_save_nat_rule", `{"type":"MASQUERADE","out_interface":"wan1","translated_ip":"203.0.113.4"}`), "must be empty")
 
 	env.call("unifi_save_nat_rule", `{"type":"SNAT","description":"Lab SNAT","out_interface":"wan1","translated_ip":"203.0.113.20","source_address":"10.9.0.0/24"}`)
 	body := firstTo(env.mock, "/v2/api/site/default/nat", "POST").Body

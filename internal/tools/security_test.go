@@ -280,7 +280,7 @@ func TestAccessGrantingAndDisruptiveWritesAreDestructive(t *testing.T) {
 		"unifi_authorize_guest", "unifi_unauthorize_guest", "unifi_create_vouchers", "unifi_save_hotspot_operator",
 		"unifi_save_radius_account", "unifi_save_radius_profile", "unifi_provision_device", "unifi_adopt_device",
 		"unifi_save_ap_group", "unifi_save_dns_record", "unifi_save_content_filter", "unifi_save_bandwidth_profile",
-		"unifi_save_dynamic_dns",
+		"unifi_save_dynamic_dns", "unifi_rename_site", "unifi_archive_alarms",
 	} {
 		if tool := tools[name]; tool == nil || tool.Annotations.DestructiveHint == nil || !*tool.Annotations.DestructiveHint {
 			t.Errorf("%s should be marked destructive", name)

@@ -22,8 +22,8 @@ func opsEnv(t *testing.T) *testEnv {
 		Seed("rest", "hotspotop", `[{"_id":"op1","name":"Front desk","x_password":"oppw"}]`).
 		Seed("v2", "content-filtering", `[{"_id":"cf1","name":"Kids","enabled":true,"blocked_categories":["ADULT"]}]`).
 		On("POST", `^/api/s/default/stat/ips/event$`, fixed(unifitest.OK(js(`[
-			{"timestamp":1700000000000,"inner_alert_signature":"ET SCAN","inner_alert_category":"scan","src_ip":"1.2.3.4","dest_ip":"10.0.0.2","inner_alert_action":"blocked"},
-			{"timestamp":1700000100000,"inner_alert_signature":"ET MALWARE","src_ip":"5.6.7.8"}]`)))).
+			{"timestamp":1700000000000,"inner_alert_signature":"ET SCAN","inner_alert_category":"scan","src_ip":"203.0.113.4","dest_ip":"10.0.0.2","inner_alert_action":"blocked"},
+			{"timestamp":1700000100000,"inner_alert_signature":"ET MALWARE","src_ip":"203.0.113.8"}]`)))).
 		On("POST", `^/api/s/default/stat/event$`, fixed(404, js(`{"error":"gone"}`))).
 		On("POST", `^/v2/api/site/default/system-log/([a-z-]+)$`, func(body any, m []string, _ url.Values) (int, any) {
 			ts := 1700000000000.0
@@ -226,6 +226,12 @@ func TestSystemLog(t *testing.T) {
 	body := lastTo(env.mock, "/v2/api/site/default/system-log/threat-alert").Body
 	eq(t, "filters", get(body, "threatTypes"), js(`["HONEYPOT","THREAT"]`))
 	eq(t, "page size", get(body, "pageSize"), 10.0)
+
+	// Raw entries are redacted like other raw output.
+	env = startMock(t, toolOptions(false, false))
+	env.mock.On("POST", `^/v2/api/site/default/system-log/admin-activity$`, fixed(200, js(`{"data":[{"key":"ADMIN_LOGIN","x_password":"hunter2"}],"totalElementCount":1}`)))
+	raw := env.call("unifi_get_system_log", `{"class":"admin-activity","raw":true}`)
+	eq(t, "redacted", get(raw, "items", 0, "x_password"), "[redacted]")
 }
 
 func TestDPIAndSessions(t *testing.T) {

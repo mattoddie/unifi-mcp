@@ -81,7 +81,7 @@ func (h *pathHost) networkID() any {
 	return h.network.Get("_id")
 }
 
-// ipSpecMatches matches an address against "1.2.3.4", "10.0.0.0/8" or
+// ipSpecMatches matches an address against "192.0.2.4", "10.0.0.0/8" or
 // "10.0.0.1-10.0.0.9".
 func ipSpecMatches(ip netip.Addr, spec string) tri {
 	spec = strings.TrimSpace(spec)

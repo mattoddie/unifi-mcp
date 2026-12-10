@@ -6,6 +6,7 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"net/netip"
 	"strings"
 	"unicode/utf8"
 
@@ -383,6 +384,33 @@ func httpStatus(err error) int {
 func mac(v any) (string, error) {
 	s, _ := v.(string)
 	return unifi.NormalizeMac(s)
+}
+
+// checkIPs refuses values that aren't IP addresses, so a typo gets a clear error
+// here instead of a vague one from the controller (or a misconfigured device).
+// Missing and empty values are skipped. v4 requires IPv4. Each pair is name, value.
+func checkIPs(v4 bool, pairs ...any) error {
+	for i := 0; i+1 < len(pairs); i += 2 {
+		name, _ := pairs[i].(string)
+		values := []any{pairs[i+1]}
+		if list, isList := ojson.Arr(pairs[i+1]); isList {
+			values = list
+		}
+		for _, v := range values {
+			s, isStr := v.(string)
+			if !isStr || s == "" {
+				continue
+			}
+			ip, err := netip.ParseAddr(s)
+			if err != nil {
+				return fmt.Errorf("%s must be an IP address, got %q", name, s)
+			}
+			if v4 && !ip.Is4() {
+				return fmt.Errorf("%s must be an IPv4 address, got %q", name, s)
+			}
+		}
+	}
+	return nil
 }
 
 // macs normalises a list of MAC addresses.

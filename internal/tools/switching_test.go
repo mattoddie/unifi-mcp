@@ -181,12 +181,12 @@ func TestPortProfiles(t *testing.T) {
 func TestUpdateDevice(t *testing.T) {
 	env := newSwitchEnv(t)
 	env.begin()
-	env.call("unifi_update_device", `{"mac":"aa:bb:cc:00:00:01","name":"Core","led":"off","disabled":false,"ip_config":{"type":"static","ip":"10.0.0.2","netmask":"255.255.255.0","gateway":"10.0.0.1","dns1":"1.1.1.1"}}`)
+	env.call("unifi_update_device", `{"mac":"aa:bb:cc:00:00:01","name":"Core","led":"off","disabled":false,"ip_config":{"type":"static","ip":"10.0.0.2","netmask":"255.255.255.0","gateway":"10.0.0.1","dns1":"198.51.100.1"}}`)
 	req := env.sent()[0]
 	if !strings.HasSuffix(req.Path, "/rest/device/d1") {
 		t.Errorf("path %s", req.Path)
 	}
-	eq(t, "body", req.Body, js(`{"name":"Core","led_override":"off","disabled":false,"config_network":{"type":"static","ip":"10.0.0.2","netmask":"255.255.255.0","gateway":"10.0.0.1","dns1":"1.1.1.1"}}`))
+	eq(t, "body", req.Body, js(`{"name":"Core","led_override":"off","disabled":false,"config_network":{"type":"static","ip":"10.0.0.2","netmask":"255.255.255.0","gateway":"10.0.0.1","dns1":"198.51.100.1"}}`))
 
 	env.begin()
 	contains(t, "static", env.callErr("unifi_update_device", `{"mac":"aa:bb:cc:00:00:01","ip_config":{"type":"static","ip":"10.0.0.9"}}`), "needs ip, netmask and gateway")

@@ -433,6 +433,9 @@ func registerFirewall(c *Context) {
 			extraArg(),
 		),
 		Handler: func(ctx context.Context, a Args) (any, error) {
+			if err := checkIPs(false, "forward_ip", a.Get("forward_ip")); err != nil {
+				return nil, err
+			}
 			id := a.Str("id")
 			body := unifi.Defined(
 				"name", a.Get("name"),

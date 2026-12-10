@@ -77,14 +77,18 @@ func Defined(kv ...any) *Obj {
 	return ojson.New(kv...)
 }
 
-var nonHex = regexp.MustCompile(`[^0-9a-f]`)
+// macFormat matches the usual ways of writing a MAC address: aa:bb:cc:dd:ee:ff,
+// aa-bb-cc-dd-ee-ff, aabb.ccdd.eeff and aabbccddeeff (any case, one separator style).
+var macFormat = regexp.MustCompile(`^(?:[0-9a-f]{12}|[0-9a-f]{2}(?::[0-9a-f]{2}){5}|[0-9a-f]{2}(?:-[0-9a-f]{2}){5}|[0-9a-f]{4}\.[0-9a-f]{4}\.[0-9a-f]{4})$`)
 
 // NormalizeMac turns aa-bb-cc-dd-ee-ff, AABBCCDDEEFF and so on into aa:bb:cc:dd:ee:ff.
+// Anything else, such as stray characters or mixed separators, is refused.
 func NormalizeMac(mac string) (string, error) {
-	hex := nonHex.ReplaceAllString(strings.ToLower(mac), "")
-	if len(hex) != 12 {
+	lower := strings.ToLower(strings.TrimSpace(mac))
+	if !macFormat.MatchString(lower) {
 		return "", fmt.Errorf("Invalid MAC address: %s", mac)
 	}
+	hex := strings.NewReplacer(":", "", "-", "", ".", "").Replace(lower)
 	pairs := make([]string, 6)
 	for i := range pairs {
 		pairs[i] = hex[i*2 : i*2+2]

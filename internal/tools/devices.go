@@ -330,6 +330,9 @@ func registerDevices(c *Context) {
 			extraArg(),
 		),
 		Handler: func(ctx context.Context, a Args) (any, error) {
+			if err := checkIPs(true, "ip_config.ip", ojson.Get(a.Get("ip_config"), "ip"), "ip_config.netmask", ojson.Get(a.Get("ip_config"), "netmask"), "ip_config.gateway", ojson.Get(a.Get("ip_config"), "gateway"), "ip_config.dns1", ojson.Get(a.Get("ip_config"), "dns1"), "ip_config.dns2", ojson.Get(a.Get("ip_config"), "dns2")); err != nil {
+				return nil, err
+			}
 			s := c.site(a)
 			device, err := getDevice(ctx, client, s, a.Str("mac"))
 			if err != nil {
@@ -623,7 +626,7 @@ func registerDevices(c *Context) {
 		Gate:        Write,
 		Input: props(
 			siteArg(),
-			P("id", Str().Opt().D("AP group ID to update; omit to create")),
+			saveIDArg("AP group"),
 			P("name", Str().MinLen(1).Opt().D("Group name (required when creating)")),
 			P("device_macs", Array(Str()).Opt().D("MAC addresses of the APs in the group (replaces the current list)")),
 		),

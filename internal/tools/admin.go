@@ -121,8 +121,8 @@ func registerAdmin(c *Context) {
 	c.add(Def{
 		Toolset: "admin", Name: "unifi_rename_site", Title: "Rename site",
 		Description: "Change a site's display name (description). The API name stays the same.",
-		Gate:        Write,
-		Input:       props(siteArg(), P("description", Str().MinLen(1).D("New display name"))),
+		Gate:        Write, Destructive: boolPtr(true),
+		Input: props(siteArg(), P("description", Str().MinLen(1).D("New display name"))),
 		Handler: func(ctx context.Context, a Args) (any, error) {
 			if _, err := client.Cmd(ctx, c.site(a), "sitemgr", "update-site", ojson.New("desc", a.Get("description"))); err != nil {
 				return nil, err

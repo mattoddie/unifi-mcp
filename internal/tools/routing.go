@@ -93,7 +93,7 @@ func registerRouting(c *Context) {
 		Gate:        Write, Destructive: boolPtr(true),
 		Input: props(
 			siteArg(),
-			P("id", Str().Opt().D("Route ID to update (only the fields passed are changed). Omit to create.")),
+			saveIDArg("Route"),
 			P("name", Str().Opt().D("Route name (required on create)")),
 			P("enabled", Bool().Opt().D("Whether the route is active (default true on create)")),
 			P("type", Enum("nexthop", "interface", "blackhole").Opt().D("nexthop: via a gateway IP; interface: out of an interface (WAN1/WAN2 or a network ID); blackhole: drop")),
@@ -104,6 +104,9 @@ func registerRouting(c *Context) {
 			extraArg(),
 		),
 		Handler: func(ctx context.Context, a Args) (any, error) {
+			if err := checkIPs(false, "next_hop", a.Get("next_hop")); err != nil {
+				return nil, err
+			}
 			id := a.Str("id")
 			var typ any = U
 			if t := a.Str("type"); t != "" {
@@ -179,7 +182,7 @@ func registerRouting(c *Context) {
 		Gate:  Write, Destructive: boolPtr(true),
 		Input: props(
 			siteArg(),
-			P("id", Str().Opt().D("Traffic route ID to update (only the fields passed are changed). Omit to create.")),
+			saveIDArg("Traffic route"),
 			P("description", Str().Opt().D("Route name")),
 			P("enabled", Bool().Opt().D("Whether the route is active")),
 			P("matching_target", Enum("DOMAIN", "IP", "REGION", "INTERNET").Opt().D("What the route matches (required on create)")),
@@ -193,6 +196,9 @@ func registerRouting(c *Context) {
 			extraArg(),
 		),
 		Handler: func(ctx context.Context, a Args) (any, error) {
+			if err := checkIPs(false, "next_hop", a.Get("next_hop")); err != nil {
+				return nil, err
+			}
 			s := c.site(a)
 			id := a.Str("id")
 			targets, err := targetDevices(a)
