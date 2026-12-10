@@ -41,6 +41,14 @@ func TestNormalizeMac(t *testing.T) {
 	if _, err := unifi.NormalizeMac("aa:bb"); err == nil || err.Error() != "Invalid MAC address: aa:bb" {
 		t.Errorf("short: %v", err)
 	}
+	for _, bad := range []string{"zz:aabbccddeeff", "aa:bb:cc:dd:ee:fg", "aa:bb-cc:dd:ee:ff", "aa:bb:cc:dd:ee:ff:00", "aabb.ccdd.eef", "mac aabbccddeeff"} {
+		if _, err := unifi.NormalizeMac(bad); err == nil {
+			t.Errorf("%q accepted", bad)
+		}
+	}
+	if got, err := unifi.NormalizeMac(" aa:bb:cc:dd:ee:ff "); err != nil || got != "aa:bb:cc:dd:ee:ff" {
+		t.Errorf("surrounding spaces: %s %v", got, err)
+	}
 }
 
 func TestTimesAndDurations(t *testing.T) {
@@ -63,8 +71,8 @@ func TestTimesAndDurations(t *testing.T) {
 }
 
 func TestSummaries(t *testing.T) {
-	c := unifi.SummarizeClient(ojson.MustParse(`{"_id":"u","mac":"m","is_wired":null,"tx_rate":866050,"rx_rate":1250,"is_guest":true,"authorized":false,"use_fixedip":true,"fixed_ip":"1.2.3.4","last_ip":"5.6.7.8","signal":-60}`).(*ojson.Obj))
-	if got := jsonOf(c); got != `{"id":"u","mac":"m","ip":"5.6.7.8","fixed_ip":"1.2.3.4","connection":"wireless","signal_dbm":-60,"tx_rate_mbps":866.1,"rx_rate_mbps":1.3,"guest":true,"authorized":false}` {
+	c := unifi.SummarizeClient(ojson.MustParse(`{"_id":"u","mac":"m","is_wired":null,"tx_rate":866050,"rx_rate":1250,"is_guest":true,"authorized":false,"use_fixedip":true,"fixed_ip":"203.0.113.4","last_ip":"203.0.113.8","signal":-60}`).(*ojson.Obj))
+	if got := jsonOf(c); got != `{"id":"u","mac":"m","ip":"203.0.113.8","fixed_ip":"203.0.113.4","connection":"wireless","signal_dbm":-60,"tx_rate_mbps":866.1,"rx_rate_mbps":1.3,"guest":true,"authorized":false}` {
 		t.Errorf("client: %s", got)
 	}
 	d := unifi.SummarizeDevice(ojson.MustParse(`{"_id":"d","type":"udm","state":5,"upgradable":true,"upgrade_to_firmware":"9","system-stats":{"cpu":"x"},"uplink":{"type":"wire","uplink_mac":"aa","speed":1000},"last_seen":1700000000}`).(*ojson.Obj))
