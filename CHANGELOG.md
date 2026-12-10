@@ -6,6 +6,10 @@ For unifi-mcp, the "public API" is the set of tool names, their arguments and th
 
 ## [Unreleased]
 
+## [0.10.3] - 2026-12-10
+
+A fix release from a full review. It closes a gap in the traffic route safety check, checks MAC and IP address arguments strictly, redacts raw system log entries, and makes shutdown and controller detection more robust. unifi-mcp still has 148 tools (60 read, 59 write and 29 delete) and 5 prompts.
+
 ### Changed
 
 - `example.env` no longer turns off TLS certificate checking. Set `UNIFI_TLS_FINGERPRINT` (the file has the command to get it), or uncomment one of the alternatives. `.env` files already copied from it are unaffected.
@@ -295,7 +299,8 @@ This release fixes alarms and DPI statistics on Network 10.6 and later, and rena
 - Multi-arch Docker image (`linux/amd64`, `linux/arm64`) published to GHCR on each release, with SBOM and provenance attestation.
 - Documentation, including a tool reference generated from the code.
 
-[Unreleased]: https://github.com/mattoddie/unifi-mcp/compare/v0.10.2...HEAD
+[Unreleased]: https://github.com/mattoddie/unifi-mcp/compare/v0.10.3...HEAD
+[0.10.3]: https://github.com/mattoddie/unifi-mcp/compare/v0.10.2...v0.10.3
 [0.10.2]: https://github.com/mattoddie/unifi-mcp/compare/v0.10.1...v0.10.2
 [0.10.1]: https://github.com/mattoddie/unifi-mcp/compare/v0.10.0...v0.10.1
 [0.10.0]: https://github.com/mattoddie/unifi-mcp/compare/v0.9.4...v0.10.0
