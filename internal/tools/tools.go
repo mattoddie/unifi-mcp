@@ -265,7 +265,49 @@ func (c *Context) describe(d Def) string {
 const MaxOutputBytes = 256 << 10
 
 func ok(data any) *mcp.CallToolResult {
-	return &mcp.CallToolResult{Content: []mcp.Content{&mcp.TextContent{Text: truncateOutput(ojson.StringifyIndent(data))}}}
+	text := ojson.StringifyIndent(data)
+	if len(text) > MaxOutputBytes {
+		if fitted, fits := fitListItems(data); fits {
+			text = fitted
+		}
+	}
+	return &mcp.CallToolResult{Content: []mcp.Content{&mcp.TextContent{Text: truncateOutput(text)}}}
+}
+
+// fitListItems shortens a {total, returned, items} list result to as many items as
+// fit in MaxOutputBytes, so the output stays valid JSON instead of being cut off
+// mid-item. It reports false for any other result.
+func fitListItems(data any) (string, bool) {
+	res, isObj := data.(*ojson.Obj)
+	if !isObj || res.Get("returned") == nil {
+		return "", false
+	}
+	items, isArr := ojson.Arr(res.Get("items"))
+	if !isArr {
+		return "", false
+	}
+	render := func(n int) string {
+		out := ojson.New()
+		for _, k := range res.Keys() {
+			out.Set(k, res.Get(k))
+		}
+		out.Set("returned", n)
+		out.Set("items", items[:n])
+		out.Set("truncated", fmt.Sprintf("Only the first %d of %d items fit in the output limit. Narrow the request, for example with search, fields, a filter or a lower limit.", n, len(items)))
+		return ojson.StringifyIndent(out)
+	}
+	// The largest n whose rendering fits (rendered size grows with n).
+	lo, hi := 0, len(items)
+	for lo < hi {
+		mid := (lo + hi + 1) / 2
+		if len(render(mid)) <= MaxOutputBytes {
+			lo = mid
+		} else {
+			hi = mid - 1
+		}
+	}
+	text := render(lo)
+	return text, len(text) <= MaxOutputBytes
 }
 
 // truncateOutput cuts text longer than MaxOutputBytes at a character boundary and says so.

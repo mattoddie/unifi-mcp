@@ -6,6 +6,10 @@ For unifi-mcp, the "public API" is the set of tool names, their arguments and th
 
 ## [Unreleased]
 
+### Fixed
+
+- A list result too big for the 256 KB output limit now keeps as many whole items as fit, with `returned` updated and a `truncated` note, instead of being cut off mid-item. The output stays valid JSON.
+
 ## [0.10.2] - 2026-12-06
 
 A maintenance release with updated dependencies. unifi-mcp still has 148 tools (60 read, 59 write and 29 delete) and 5 prompts.
