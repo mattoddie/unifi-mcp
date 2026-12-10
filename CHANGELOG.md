@@ -6,6 +6,10 @@ For unifi-mcp, the "public API" is the set of tool names, their arguments and th
 
 ## [Unreleased]
 
+### Changed
+
+- `example.env` no longer turns off TLS certificate checking. Set `UNIFI_TLS_FINGERPRINT` (the file has the command to get it), or uncomment one of the alternatives. `.env` files already copied from it are unaffected.
+
 ## [0.10.2] - 2026-12-06
 
 A maintenance release with updated dependencies. unifi-mcp still has 148 tools (60 read, 59 write and 29 delete) and 5 prompts.
