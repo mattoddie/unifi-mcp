@@ -123,6 +123,10 @@ func TestContentFilters(t *testing.T) {
 	created := env.call("unifi_save_content_filter", `{"name":"Office","safe_search":["GOOGLE"]}`)
 	eq(t, "created", get(created, "name"), "Office")
 	eq(t, "schedule", get(lastTo(env.mock, "/v2/api/site/default/content-filtering/create").Body, "schedule", "mode"), "ALWAYS")
+	// Client MACs are normalised like everywhere else, and invalid ones are refused.
+	env.call("unifi_save_content_filter", `{"name":"Kids","client_macs":["AA-BB-CC-00-00-01"]}`)
+	eq(t, "macs", get(lastTo(env.mock, "/v2/api/site/default/content-filtering/create").Body, "client_macs"), js(`["aa:bb:cc:00:00:01"]`))
+	contains(t, "bad mac", env.callErr("unifi_save_content_filter", `{"name":"Bad","client_macs":["not-a-mac"]}`), "Invalid MAC address")
 	env.call("unifi_delete_content_filter", `{"id":"cf1"}`)
 	if m := lastTo(env.mock, "/v2/api/site/default/content-filtering/cf1").Method; m != "DELETE" {
 		t.Errorf("method %s", m)

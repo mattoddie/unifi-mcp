@@ -321,7 +321,11 @@ func registerSecurity(c *Context) {
 			id := a.Str("id")
 			var clientMacs any = U
 			if list := a.Arr("client_macs"); list != nil {
-				clientMacs = ojson.Map(list, func(m any) any { return strings.ToLower(ojson.String(m)) })
+				norm, err := macs(list)
+				if err != nil {
+					return nil, err
+				}
+				clientMacs = norm
 			}
 			fields := unifi.Defined(
 				"name", a.Get("name"),
