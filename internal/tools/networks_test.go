@@ -57,9 +57,9 @@ func TestSubnetRange(t *testing.T) {
 
 func TestCreateVLAN(t *testing.T) {
 	env := networksEnv(t)
-	res := env.call("unifi_save_network", `{"name":"IoT","vlan":20,"subnet":"192.168.20.1/24","dhcp_dns":["1.1.1.1"]}`)
+	res := env.call("unifi_save_network", `{"name":"IoT","vlan":20,"subnet":"192.168.20.1/24","dhcp_dns":["198.51.100.1"]}`)
 	body := lastBody(env.mock, "POST")
-	for k, want := range map[string]any{"purpose": "corporate", "networkgroup": "LAN", "vlan_enabled": true, "vlan": 20.0, "dhcpd_enabled": true, "dhcpd_start": "192.168.20.6", "dhcpd_stop": "192.168.20.254", "dhcpd_leasetime": 86400.0, "dhcpd_dns_enabled": true, "dhcpd_dns_1": "1.1.1.1", "dhcpd_dns_2": ""} {
+	for k, want := range map[string]any{"purpose": "corporate", "networkgroup": "LAN", "vlan_enabled": true, "vlan": 20.0, "dhcpd_enabled": true, "dhcpd_start": "192.168.20.6", "dhcpd_stop": "192.168.20.254", "dhcpd_leasetime": 86400.0, "dhcpd_dns_enabled": true, "dhcpd_dns_1": "198.51.100.1", "dhcpd_dns_2": ""} {
 		eq(t, k, get(body, k), want)
 	}
 	eq(t, "name", get(res, "name"), "IoT")
@@ -109,9 +109,9 @@ func TestWANs(t *testing.T) {
 	}
 	eq(t, "isp down", get(list, "items", 0, "isp_download_kbps"), 100000.0)
 
-	res := env.call("unifi_update_wan", `{"id":"net-wan","type":"static","static_ip":"203.0.113.10","netmask":"255.255.255.0","gateway":"203.0.113.1","dns":["9.9.9.9"],"smart_queues":true,"download_kbps":90000}`)
+	res := env.call("unifi_update_wan", `{"id":"net-wan","type":"static","static_ip":"203.0.113.10","netmask":"255.255.255.0","gateway":"203.0.113.1","dns":["198.51.100.9"],"smart_queues":true,"download_kbps":90000}`)
 	body := lastBody(env.mock, "PUT")
-	for k, want := range map[string]any{"wan_type": "static", "wan_ip": "203.0.113.10", "wan_dns_preference": "manual", "wan_dns1": "9.9.9.9", "wan_dns2": "", "wan_smartq_enabled": true, "wan_smartq_down_rate": 90000.0} {
+	for k, want := range map[string]any{"wan_type": "static", "wan_ip": "203.0.113.10", "wan_dns_preference": "manual", "wan_dns1": "198.51.100.9", "wan_dns2": "", "wan_smartq_enabled": true, "wan_smartq_down_rate": 90000.0} {
 		eq(t, k, get(body, k), want)
 	}
 	eq(t, "capabilities", get(body, "wan_provider_capabilities"), js(`{"download_kilobits_per_second":90000,"upload_kilobits_per_second":20000}`))
@@ -226,10 +226,10 @@ func TestVPNs(t *testing.T) {
 	contains(t, "not a vpn", env.callErr("unifi_delete_vpn", `{"id":"net-lan"}`), "not a VPN")
 	contains(t, "kind change", env.callErr("unifi_save_vpn", `{"id":"net-wg","kind":"openvpn-server"}`), "kind cannot be changed")
 	contains(t, "site-to-site", env.callErr("unifi_save_vpn", `{"kind":"ipsec-site-to-site","name":"S2S"}`), "peer_ip and remote_subnets are required")
-	env.call("unifi_save_vpn", `{"id":"net-wg","wan_interface":"wan2","dns":["1.1.1.1"]}`)
+	env.call("unifi_save_vpn", `{"id":"net-wg","wan_interface":"wan2","dns":["198.51.100.1"]}`)
 	put := lastBody(env.mock, "PUT")
 	eq(t, "wg interface", get(put, "wireguard_interface"), "wan2")
-	eq(t, "dns", []any{get(put, "dhcpd_dns_enabled"), get(put, "dhcpd_dns_1"), get(put, "dhcpd_dns_2")}, js(`[true,"1.1.1.1",""]`))
+	eq(t, "dns", []any{get(put, "dhcpd_dns_enabled"), get(put, "dhcpd_dns_1"), get(put, "dhcpd_dns_2")}, js(`[true,"198.51.100.1",""]`))
 }
 
 func TestRadius(t *testing.T) {
