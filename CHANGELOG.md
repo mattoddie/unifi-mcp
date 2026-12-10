@@ -6,6 +6,16 @@ For unifi-mcp, the "public API" is the set of tool names, their arguments and th
 
 ## [Unreleased]
 
+### Fixed
+
+- `unifi_save_traffic_route` now refuses an update that would send every client's internet traffic through the route (`matching_target: INTERNET` with all clients), as creating one already did. Routes already set up that way can still be edited.
+- `unifi_save_content_filter` checks and normalises `client_macs` like every other tool, instead of storing invalid or dash-separated MAC addresses that never match a client.
+- A UniFi OS console that answers with a server error while it is starting is no longer taken for a legacy controller until unifi-mcp restarts. The call fails with a clear message and the next one detects the console type again.
+- On shutdown, the HTTP transport now waits (up to 5 seconds) for tool calls in progress to finish, instead of exiting mid-call.
+- `UNIFI_URL` without `https://` or `http://` (for example `unifi.local:8443`) is refused at startup, instead of failing on the first request.
+- `UNIFI_TIMEOUT_MS` above 24 hours is refused at startup. Very large values used to overflow into a negative timeout that failed every request.
+- In read-only mode, the server instructions no longer describe the `unifi_save_*` tools, which only exist with writes enabled.
+
 ## [0.10.2] - 2026-12-06
 
 A maintenance release with updated dependencies. unifi-mcp still has 148 tools (60 read, 59 write and 29 delete) and 5 prompts.
