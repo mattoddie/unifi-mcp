@@ -6,8 +6,19 @@ For unifi-mcp, the "public API" is the set of tool names, their arguments and th
 
 ## [Unreleased]
 
+### Changed
+
+- `example.env` no longer turns off TLS certificate checking. Set `UNIFI_TLS_FINGERPRINT` (the file has the command to get it), or uncomment one of the alternatives. `.env` files already copied from it are unaffected.
+
 ### Fixed
 
+- `unifi_save_traffic_route` now refuses an update that would send every client's internet traffic through the route (`matching_target: INTERNET` with all clients), as creating one already did. Routes already set up that way can still be edited.
+- `unifi_save_content_filter` checks and normalises `client_macs` like every other tool, instead of storing invalid or dash-separated MAC addresses that never match a client.
+- A UniFi OS console that answers with a server error while it is starting is no longer taken for a legacy controller until unifi-mcp restarts. The call fails with a clear message and the next one detects the console type again.
+- On shutdown, the HTTP transport now waits (up to 5 seconds) for tool calls in progress to finish, instead of exiting mid-call.
+- `UNIFI_URL` without `https://` or `http://` (for example `unifi.local:8443`) is refused at startup, instead of failing on the first request.
+- `UNIFI_TIMEOUT_MS` above 24 hours is refused at startup. Very large values used to overflow into a negative timeout that failed every request.
+- In read-only mode, the server instructions no longer describe the `unifi_save_*` tools, which only exist with writes enabled.
 - A list result too big for the 256 KB output limit now keeps as many whole items as fit, with `returned` updated and a `truncated` note, instead of being cut off mid-item. The output stays valid JSON.
 
 ## [0.10.2] - 2026-12-06

@@ -15,7 +15,7 @@ An open-source [Model Context Protocol](https://modelcontextprotocol.io) server 
 
 **[unifi-mcp.mattoddie.dev](https://unifi-mcp.mattoddie.dev)**
 
-[Quick start](#quick-start) · [Documentation](https://unifi-mcp.mattoddie.dev/docs/) · [Tool reference](docs/tools.md) · [Contributing](CONTRIBUTING.md)
+[Quick start](#quick-start) · [Documentation](https://unifi-mcp.mattoddie.dev/docs/) · [Tool reference](https://unifi-mcp.mattoddie.dev/docs/tools/) · [Contributing](CONTRIBUTING.md)
 
 <a href="https://www.youtube.com/watch?v=9kTSK8mmHLQ"><img src="docs/assets/trailer.jpg" alt="Watch the unifi-mcp trailer on YouTube (1:55)" width="640"></a>
 
@@ -48,7 +48,7 @@ Ask about your network in plain English. The assistant picks from **148 tools** 
 - **🔍 Preview and audit.** Every write tool takes `dry_run: true` to show the request it would send, with a field-level diff of what would change, without changing anything. `UNIFI_AUDIT_LOG` records each change in a JSON Lines audit log.
 - **🧰 Broad coverage.** It covers 14 toolsets: devices, clients, switch ports and PoE, WiFi, networks and VLANs, WAN, DNS, legacy and zone-based firewall, traffic rules and routes, IDS/IPS, VPN, RADIUS, hotspot vouchers, statistics, logs, admins and backups.
 - **🎛️ Tunable.** Expose only the toolsets you need, which keeps the model's context small and focused. See [Keeping the tool list small](docs/configuration.md#keeping-the-tool-list-small).
-- **🔌 Works with your controller.** Supports UniFi OS consoles (UDM, UDM Pro/SE, UCG, UDR, UX, Cloud Key Gen2+, UniFi OS Server) and legacy self-hosted Network applications (up to Network 10.6). Auth is an API key or a local account.
+- **🔌 Works with your controller.** Supports UniFi OS consoles (UDM, UDM Pro/SE, UCG, UDR, UX, Cloud Key Gen2+, UniFi OS Server) including the latest Network 11, and legacy self-hosted Network applications up to 10.6. Auth is an API key or a local account.
 - **🧪 Tested.** The test suite runs against a mock controller on every build.
 
 ## Quick start
@@ -90,9 +90,8 @@ mkdir unifi-mcp && cd unifi-mcp
 curl -fsSLO https://raw.githubusercontent.com/mattoddie/unifi-mcp/main/compose.yaml
 curl -fsSL https://raw.githubusercontent.com/mattoddie/unifi-mcp/main/example.env -o .env
 # Edit .env: set UNIFI_URL, UNIFI_API_KEY and a random MCP_AUTH_TOKEN (required; e.g. `openssl rand -hex 32`).
-# For an https controller, also say how to check its certificate, or the server won't start.
-# Recommended: pin it with UNIFI_TLS_FINGERPRINT (see docs/security.md). example.env sets
-# UNIFI_VERIFY_SSL=false, which skips the check: remove it once the fingerprint is set.
+# For an https controller, also set UNIFI_TLS_FINGERPRINT to pin its certificate (the
+# command to get it is in .env), or the server won't start. See docs/security.md.
 docker compose up -d
 
 claude mcp add --transport http unifi http://<docker-host>:8080/mcp \

@@ -169,6 +169,11 @@ func TestInstructions(t *testing.T) {
 	contains(t, "read-only", env.mcp.InitializeResult().Instructions, "The server is read-only; write tools are disabled (UNIFI_ALLOW_WRITES=false).")
 	rw := connect(t, env.client, toolOptions(true, false))
 	contains(t, "writes", rw.InitializeResult().Instructions, "Write tools are enabled: confirm with the user")
+	// The unifi_save_* tools only exist with writes on, so only then are they described.
+	if strings.Contains(env.mcp.InitializeResult().Instructions, "unifi_save_") {
+		t.Error("read-only instructions mention unifi_save_* tools")
+	}
+	contains(t, "save tools", rw.InitializeResult().Instructions, "unifi_save_* tools create an object")
 	if got := rw.InitializeResult().ServerInfo; got.Name != "unifi-mcp" || got.Version != Version {
 		t.Errorf("server info %+v", got)
 	}

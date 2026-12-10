@@ -65,29 +65,7 @@ func newTransport(cfg config.Unifi) (*http.Transport, error) {
 		tlsCfg.InsecureSkipVerify = true
 	}
 	if len(cfg.TLSFingerprints) > 0 {
-		pins := cfg.TLSFingerprints
-		verify := cfg.VerifySSL
-		roots := tlsCfg.RootCAs
-		tlsCfg.InsecureSkipVerify = true
-		tlsCfg.VerifyConnection = func(cs tls.ConnectionState) error {
-			if len(cs.PeerCertificates) == 0 {
-				return &PinError{}
-			}
-			leaf := cs.PeerCertificates[0]
-			if verify {
-				inter := x509.NewCertPool()
-				for _, cert := range cs.PeerCertificates[1:] {
-					inter.AddCert(cert)
-				}
-				if _, err := leaf.Verify(x509.VerifyOptions{Roots: roots, Intermediates: inter}); err != nil {
-					return err
-				}
-			}
-			if presented := Fingerprint(leaf.Raw); !slices.Contains(pins, presented) {
-				return &PinError{Presented: presented}
-			}
-			return nil
-		}
+		replaceVerificationWithPin(tlsCfg, cfg.TLSFingerprints, cfg.VerifySSL)
 	}
 	dialer := &net.Dialer{Timeout: time.Duration(cfg.TimeoutMs) * time.Millisecond, KeepAlive: 30 * time.Second}
 	return &http.Transport{
@@ -99,6 +77,36 @@ func newTransport(cfg config.Unifi) (*http.Transport, error) {
 		IdleConnTimeout:     90 * time.Second,
 		ForceAttemptHTTP2:   false,
 	}, nil
+}
+
+// replaceVerificationWithPin swaps Go's built-in certificate check for one
+// that requires the controller's certificate to match one of pins. Go's check
+// is turned off only so VerifyConnection can run instead: it still runs on
+// every handshake, before any request is sent. With verifyChain the chain must
+// still verify against tlsCfg.RootCAs (or the system roots); only the hostname
+// check is dropped, since the pin identifies the exact certificate.
+func replaceVerificationWithPin(tlsCfg *tls.Config, pins []string, verifyChain bool) {
+	roots := tlsCfg.RootCAs
+	tlsCfg.InsecureSkipVerify = true
+	tlsCfg.VerifyConnection = func(cs tls.ConnectionState) error {
+		if len(cs.PeerCertificates) == 0 {
+			return &PinError{}
+		}
+		leaf := cs.PeerCertificates[0]
+		if verifyChain {
+			inter := x509.NewCertPool()
+			for _, cert := range cs.PeerCertificates[1:] {
+				inter.AddCert(cert)
+			}
+			if _, err := leaf.Verify(x509.VerifyOptions{Roots: roots, Intermediates: inter}); err != nil {
+				return err
+			}
+		}
+		if presented := Fingerprint(leaf.Raw); !slices.Contains(pins, presented) {
+			return &PinError{Presented: presented}
+		}
+		return nil
+	}
 }
 
 func isTimeout(err error) bool {

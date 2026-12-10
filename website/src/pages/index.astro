@@ -74,6 +74,7 @@ const neighbourArcs = [28, 52, 76, 100, 124].map((r) => arc(1285, 724, r, 72));
     <link rel="icon" href="/favicon.svg" type="image/svg+xml" />
     <meta name="theme-color" content="#07080f" />
     <meta property="og:type" content="website" />
+    <meta property="og:site_name" content="unifi-mcp" />
     <meta property="og:title" content={title} />
     <meta property="og:description" content={description} />
     <meta property="og:url" content={Astro.site} />
@@ -320,14 +321,19 @@ const neighbourArcs = [28, 52, 76, 100, 124].map((r) => arc(1285, 724, r, 72));
             </div>
             <div class="pulls" aria-label="Install">
               <div class="pull">
+                <span class="pull-tag">Homebrew</span>
+                <code>{brewSnippet}</code>
+                <button class="copy" data-copy={brewSnippet} aria-label="Copy Homebrew command">Copy</button>
+              </div>
+              <div class="pull">
                 <span class="pull-tag">Docker</span>
                 <code>docker pull ghcr.io/mattoddie/unifi-mcp</code>
                 <button class="copy" data-copy="docker pull ghcr.io/mattoddie/unifi-mcp" aria-label="Copy Docker command">Copy</button>
               </div>
               <div class="pull">
-                <span class="pull-tag">Homebrew</span>
-                <code>{brewSnippet}</code>
-                <button class="copy" data-copy={brewSnippet} aria-label="Copy Homebrew command">Copy</button>
+                <span class="pull-tag">Desktop</span>
+                <span class="pull-text">One-click for Claude Desktop</span>
+                <a class="copy" href={`${GITHUB}/releases/latest`} aria-label="Get the Claude Desktop bundle from the latest release">Get</a>
               </div>
             </div>
           </div>
@@ -361,14 +367,14 @@ const neighbourArcs = [28, 52, 76, 100, 124].map((r) => arc(1285, 724, r, 72));
         <div><strong>{totals.tools}</strong><span>tools</span></div>
         <div><strong>{totals.toolsets}</strong><span>toolsets</span></div>
         <div><strong>{totals.prompts}</strong><span>guided prompts</span></div>
-        <div><strong>1</strong><span>binary, via Docker or Homebrew</span></div>
+        <div><strong>1</strong><span>binary, via Homebrew, Docker or Claude Desktop</span></div>
       </section>
 
       <!-- Trailer: a poster that links to YouTube, swapped for the player on click so nothing loads from YouTube until then -->
       <section class="section wrap" aria-labelledby="trailer-h">
         <div class="section-head">
           <p class="kicker">See it in action</p>
-          <h2 id="trailer-h">95 seconds with a very chatty network.</h2>
+          <h2 id="trailer-h">Two minutes with a very chatty network.</h2>
         </div>
         <div class="trailer">
           <a class="trailer-play" href={`https://www.youtube.com/watch?v=${VIDEO.id}`} data-video={VIDEO.id} data-title={VIDEO.title}>
@@ -496,11 +502,11 @@ const neighbourArcs = [28, 52, 76, 100, 124].map((r) => arc(1285, 724, r, 72));
           <p class="kicker">Quick start</p>
           <h2>Up and running in three steps.</h2>
           <div class="install-tabs" role="tablist" aria-label="Install with">
-            <button type="button" role="tab" id="tab-docker" aria-selected="true" aria-controls="quick-steps" data-install="docker">Docker</button>
-            <button type="button" role="tab" id="tab-brew" aria-selected="false" aria-controls="quick-steps" data-install="brew">Homebrew</button>
+            <button type="button" role="tab" id="tab-brew" aria-selected="true" aria-controls="quick-steps" data-install="brew">Homebrew</button>
+            <button type="button" role="tab" id="tab-docker" aria-selected="false" aria-controls="quick-steps" data-install="docker">Docker</button>
           </div>
         </div>
-        <ol class="steps" id="quick-steps" data-install="docker">
+        <ol class="steps" id="quick-steps" data-install="brew">
           <li>
             <span class="num">1</span>
             <h3>Create an API key</h3>
@@ -630,7 +636,7 @@ const neighbourArcs = [28, 52, 76, 100, 124].map((r) => arc(1285, 724, r, 72));
       };
       for (const tab of installTabs) {
         tab.addEventListener("click", () => {
-          const method = tab.dataset.install ?? "docker";
+          const method = tab.dataset.install ?? "brew";
           showInstall(method);
           try {
             localStorage.setItem("install-method", method);
@@ -883,6 +889,8 @@ const neighbourArcs = [28, 52, 76, 100, 124].map((r) => arc(1285, 724, r, 72));
       }
       .pull code { min-width: 0; color: #c7d2fe; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
       .pull code::before { content: "$ "; color: var(--muted); }
+      .pull-text { flex: 1; min-width: 0; color: #c7d2fe; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+      a.copy { text-decoration: none; }
       .copy {
         flex: none; cursor: pointer; font: 500 12.5px var(--sans); color: var(--text);
         padding: 6px 11px; border-radius: 8px; border: 1px solid var(--line); background: var(--panel-2);

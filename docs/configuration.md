@@ -24,7 +24,7 @@ The server checks the configuration at startup. If something is wrong, it exits 
 | `UNIFI_TLS_FINGERPRINT` | | SHA-256 fingerprint of the controller's certificate, as `AA:BB:…` or plain hex. Connections to any other certificate are refused, even with verification off. Comma-separate several to allow for a certificate change. See [Security: TLS to the controller](security.md#about-tls-to-the-controller). |
 | `UNIFI_CA_FILE` | | PEM file with the CA certificate(s) that signed the controller's certificate, for a private CA. Turns verification on. The certificate's name must match `UNIFI_URL`, unless `UNIFI_TLS_FINGERPRINT` is also set. |
 | `UNIFI_CONTROLLER_TYPE` | `auto` | `auto`, `unifi-os` or `legacy`. With `auto`, the server detects the type on first use. Set it explicitly if detection fails, for example behind an unusual reverse proxy. |
-| `UNIFI_TIMEOUT_MS` | `30000` | Timeout for each controller request, in milliseconds. |
+| `UNIFI_TIMEOUT_MS` | `30000` | Timeout for each controller request, in milliseconds (at most 24 hours). |
 
 Boolean variables accept `true`/`false`, `1`/`0`, `yes`/`no` and `on`/`off`.
 
@@ -174,7 +174,7 @@ The sizes are the `tools/list` result the client receives, measured by starting 
 | Goal | `UNIFI_TOOLSETS` | Read-only | With writes |
 |---|---|---:|---:|
 | Monitoring only | `overview,devices,clients,monitoring` | 23 tools, 21 KB | 42 tools, 42 KB |
-| Wi-Fi admin | `overview,devices,clients,wifi,monitoring` | 24 tools, 21 KB | 44 tools, 46 KB |
+| WiFi admin | `overview,devices,clients,wifi,monitoring` | 24 tools, 21 KB | 44 tools, 46 KB |
 | Switch ports and PoE | `overview,devices,clients,switching` | 13 tools, 10 KB | 34 tools, 38 KB |
 | Firewall and security work | `overview,networks,firewall,routing,security` | 25 tools, 19 KB | 46 tools, 69 KB |
 | Guest network and vouchers | `overview,clients,hotspot,wifi` | 10 tools, 7 KB | 20 tools, 22 KB |
