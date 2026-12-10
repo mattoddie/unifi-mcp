@@ -200,6 +200,9 @@ func positiveInt(name, v string, fallback int) (int, error) {
 	return int(n), nil
 }
 
+// MaxTimeoutMs is the longest UNIFI_TIMEOUT_MS accepted: 24 hours.
+const MaxTimeoutMs = 24 * 60 * 60 * 1000
+
 // MinAuthTokenLength is the shortest MCP_AUTH_TOKEN accepted.
 const MinAuthTokenLength = 16
 
@@ -242,6 +245,10 @@ func Load(env Env) (*Config, error) {
 	}
 	if !validURL(rawURL) {
 		return nil, fmt.Errorf("UNIFI_URL is not a valid URL: %s", rawURL)
+	}
+	if scheme, _, _ := strings.Cut(strings.ToLower(rawURL), "://"); scheme != "https" && scheme != "http" {
+		// Also catches a missing scheme: "unifi.local:8443" parses with scheme "unifi.local".
+		return nil, fmt.Errorf("UNIFI_URL must start with https:// (or http://), got %s", rawURL)
 	}
 
 	apiKey, username, password := get("UNIFI_API_KEY"), get("UNIFI_USERNAME"), get("UNIFI_PASSWORD")
@@ -407,6 +414,10 @@ func Load(env Env) (*Config, error) {
 	u.ControllerType = controllerType
 	if u.TimeoutMs, err = positiveInt("UNIFI_TIMEOUT_MS", get("UNIFI_TIMEOUT_MS"), 30000); err != nil {
 		return nil, err
+	}
+	if u.TimeoutMs > MaxTimeoutMs {
+		// Larger values overflow time.Duration into a negative timeout.
+		return nil, fmt.Errorf("UNIFI_TIMEOUT_MS must be at most %d (24 hours), got %d", MaxTimeoutMs, u.TimeoutMs)
 	}
 	h.Host = or(get("MCP_HTTP_HOST"), "127.0.0.1")
 	if h.Port, err = positiveInt("MCP_HTTP_PORT", get("MCP_HTTP_PORT"), 8080); err != nil {

@@ -17,10 +17,10 @@ func instructions(opts config.Tools) string {
 	s := "Tools for monitoring and managing a Ubiquiti UniFi Network controller. " +
 		"Start with unifi_get_site_health, unifi_list_devices or unifi_list_clients. " +
 		"Most tools take an optional `site`; use unifi_list_sites to find site names. " +
-		listHelp +
-		"unifi_save_* tools create an object when no id is given and update it (changing only the fields passed) when an id is given. "
+		listHelp
 	if opts.AllowWrites {
-		s += "Write tools are enabled: confirm with the user before restarting devices, blocking clients or changing configuration. " +
+		s += "unifi_save_* tools create an object when no id is given and update it (changing only the fields passed) when an id is given. " +
+			"Write tools are enabled: confirm with the user before restarting devices, blocking clients or changing configuration. " +
 			"Every tool that changes something accepts dry_run: true, which reads the current state and returns the request it would send (with a field-level diff for updates) without changing anything. " +
 			"Preview big or risky changes with dry_run first and show the user the result before making them."
 	} else {

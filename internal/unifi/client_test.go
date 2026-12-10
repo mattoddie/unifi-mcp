@@ -2,11 +2,15 @@ package unifi_test
 
 import (
 	"context"
+	"net/http"
+	"net/http/httptest"
+	"net/http/httputil"
 	"net/url"
 	"os"
 	"path/filepath"
 	"strings"
 	"sync"
+	"sync/atomic"
 	"testing"
 	"time"
 
@@ -106,6 +110,37 @@ func TestUnifiOSWithUsernamePassword(t *testing.T) {
 	rules, err := c.V2(ctx, "GET", "default", "trafficrules", ojson.Undefined)
 	if err != nil || ojson.Get(rules.([]any)[0], "_id") != "t1" {
 		t.Errorf("v2: %v %v", rules, err)
+	}
+}
+
+// A UniFi OS console that is still booting answers 5xx on "/". That must not be
+// cached as "legacy controller": the next call detects again and works.
+func TestDetectionRetriesWhileConsoleBoots(t *testing.T) {
+	m := unifitest.New(unifitest.Options{Mode: "unifi-os"})
+	defer m.Close()
+	target, _ := url.Parse(m.URL)
+	proxy := httputil.NewSingleHostReverseProxy(target)
+	var booting atomic.Bool
+	booting.Store(true)
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		if r.URL.Path == "/" && booting.Load() {
+			w.WriteHeader(http.StatusBadGateway)
+			return
+		}
+		proxy.ServeHTTP(w, r)
+	}))
+	defer srv.Close()
+
+	c := newClient(t, userEnv(srv.URL))
+	if _, err := c.SiteGet(ctx, "default", "stat/device", nil); err == nil || !strings.Contains(err.Error(), "HTTP 502 while detecting its type") {
+		t.Fatalf("while booting: %v", err)
+	}
+	booting.Store(false)
+	if _, err := c.SiteGet(ctx, "default", "stat/device", nil); err != nil {
+		t.Fatalf("after boot: %v", err)
+	}
+	if last := m.Last(); last.Path != "/proxy/network/api/s/default/stat/device" {
+		t.Errorf("path after boot %s", last.Path)
 	}
 }
 

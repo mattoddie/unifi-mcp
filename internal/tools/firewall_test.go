@@ -267,6 +267,13 @@ func TestTrafficRoutes(t *testing.T) {
 
 	contains(t, "internet", env.callErr("unifi_save_traffic_route", `{"description":"All","matching_target":"INTERNET","network_id":"vpn2"}`), "explicit client_macs or network_ids")
 
+	// An update can't turn a route into INTERNET for all clients either.
+	contains(t, "internet update", env.callErr("unifi_save_traffic_route", `{"id":"tr1","matching_target":"INTERNET"}`), "explicit client_macs or network_ids")
+	env.call("unifi_save_traffic_route", `{"id":"tr1","matching_target":"INTERNET","network_ids":["n2"]}`)
+	eq(t, "explicit targets", get(lastTo(env.mock, "/v2/api/site/default/trafficroutes/tr1").Body, "target_devices"), js(`[{"type":"NETWORK","network_id":"n2"}]`))
+	contains(t, "all clients update", env.callErr("unifi_save_traffic_route", `{"id":"tr1","all_clients":true}`), "explicit client_macs or network_ids")
+	env.call("unifi_save_traffic_route", `{"id":"tr1","matching_target":"DOMAIN","all_clients":true}`)
+
 	upd := env.call("unifi_save_traffic_route", `{"id":"tr1","enabled":false}`)
 	eq(t, "enabled", get(upd, "enabled"), false)
 	eq(t, "network", get(upd, "network_id"), "vpn1")
