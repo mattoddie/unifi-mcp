@@ -354,7 +354,7 @@ func registerNetworks(c *Context) {
 		Gate: Write, Destructive: boolPtr(true),
 		Input: props(
 			siteArg(),
-			idArg("WAN network (see unifi_list_wans)"),
+			P("id", Str().D("WAN network ID (the `id` field returned by unifi_list_wans)")),
 			P("type", Enum("dhcp", "static", "pppoe").Opt().D("Connection type")),
 			P("static_ip", Str().Opt().D("Static WAN IP (type static)")),
 			P("netmask", Str().Opt().D("Static WAN netmask, e.g. 255.255.255.0")),
@@ -372,6 +372,9 @@ func registerNetworks(c *Context) {
 			extraArg(),
 		),
 		Handler: func(ctx context.Context, a Args) (any, error) {
+			if err := checkIPs(false, "static_ip", a.Get("static_ip"), "netmask", a.Get("netmask"), "gateway", a.Get("gateway"), "dns", a.Get("dns")); err != nil {
+				return nil, err
+			}
 			s := c.site(a)
 			id := a.Str("id")
 			wan, err := restGet(ctx, client, s, "networkconf", id)
@@ -548,6 +551,11 @@ func registerNetworks(c *Context) {
 			id := a.Str("id")
 			if id == "" && !a.Truthy("name") {
 				return nil, errorf("name is required when creating a bandwidth profile")
+			}
+			for _, k := range []string{"download_kbps", "upload_kbps"} {
+				if v, isNum := ojson.Num(a.Get(k)); isNum && v == 0 {
+					return nil, fmt.Errorf("%s must be -1 (unlimited) or a rate of at least 1 kbps, got 0", k)
+				}
 			}
 			body := unifi.Defined("name", a.Get("name"), "qos_rate_max_down", a.Get("download_kbps"), "qos_rate_max_up", a.Get("upload_kbps"))
 			if id == "" {

@@ -11,6 +11,11 @@ import (
 func findClientRecord(ctx context.Context, client *unifi.Client, site, m string) (*Obj, error) {
 	res, err := client.SiteGet(ctx, site, "stat/user/"+m, nil)
 	if err != nil {
+		// The controller answers 400 (or 404) for a MAC it doesn't know. Anything
+		// else, such as a server error or lost connection, is a real failure.
+		if status := httpStatus(err); status != 400 && status != 404 {
+			return nil, err
+		}
 		res = []any{}
 	}
 	record := first(res)
@@ -203,6 +208,9 @@ func registerClients(c *Context) {
 			P("clear_fixed_ap", Bool().Opt().D("Remove the AP lock so the client can roam again")),
 		),
 		Handler: func(ctx context.Context, a Args) (any, error) {
+			if err := checkIPs(true, "fixed_ip", a.Get("fixed_ip")); err != nil {
+				return nil, err
+			}
 			s := c.site(a)
 			m, err := mac(a.Get("mac"))
 			if err != nil {

@@ -119,7 +119,7 @@ func registerSwitching(c *Context) {
 		Gate:        Write, Destructive: boolPtr(true),
 		Input: props(
 			siteArg(),
-			P("id", Str().Opt().D("Port profile ID to update; omit to create")),
+			saveIDArg("Port profile"),
 			P("name", Str().MinLen(1).Opt().D("Profile name (required when creating)")),
 			portSettingsInput(),
 			extraArg(),
