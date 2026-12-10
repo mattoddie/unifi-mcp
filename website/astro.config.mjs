@@ -17,6 +17,7 @@ export default defineConfig({
       favicon: "/favicon.svg",
       social: [{ icon: "github", label: "GitHub", href: GITHUB }],
       customCss: ["./src/styles/docs.css"],
+      routeMiddleware: "./src/routeData.ts",
       lastUpdated: false,
       credits: false,
       head: [
