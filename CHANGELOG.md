@@ -9,6 +9,10 @@ For unifi-mcp, the "public API" is the set of tool names, their arguments and th
 ### Changed
 
 - `example.env` no longer turns off TLS certificate checking. Set `UNIFI_TLS_FINGERPRINT` (the file has the command to get it), or uncomment one of the alternatives. `.env` files already copied from it are unaffected.
+- MAC address arguments are parsed strictly: `aa:bb:cc:dd:ee:ff`, `aa-bb-cc-dd-ee-ff`, `aabb.ccdd.eeff` or `aabbccddeeff`. Values with stray characters or mixed separators, which used to be accepted after dropping the extra characters, are refused.
+- IP address arguments are checked before anything is sent: `fixed_ip` on `unifi_update_client` (IPv4), `next_hop` on `unifi_save_route` and `unifi_save_traffic_route`, `forward_ip` on `unifi_save_port_forward`, the static `ip_config` on `unifi_update_device`, and the static IP settings and DNS servers on `unifi_update_wan`.
+- `unifi_save_bandwidth_profile` refuses a 0 kbps cap: use -1 for unlimited.
+- `unifi_rename_site` and `unifi_archive_alarms` are marked destructive, so MCP clients ask before running them.
 
 ### Fixed
 
@@ -20,6 +24,9 @@ For unifi-mcp, the "public API" is the set of tool names, their arguments and th
 - `UNIFI_TIMEOUT_MS` above 24 hours is refused at startup. Very large values used to overflow into a negative timeout that failed every request.
 - In read-only mode, the server instructions no longer describe the `unifi_save_*` tools, which only exist with writes enabled.
 - A list result too big for the 256 KB output limit now keeps as many whole items as fit, with `returned` updated and a `truncated` note, instead of being cut off mid-item. The output stays valid JSON.
+- `unifi_get_system_log` with `raw: true` redacts secret fields, like every other raw output.
+- Client lookups (for example in `unifi_update_client`) report a controller error or lost connection as such, instead of saying the client is not known to the controller.
+- Clearer argument descriptions for `unifi_update_wan` and the `id` of several `unifi_save_*` tools, and the raw API tool says which reads aren't available in read-only mode.
 
 ## [0.10.2] - 2026-12-06
 

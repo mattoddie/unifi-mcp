@@ -340,7 +340,7 @@ Create an access point group (omit id) or update one (pass id). device_macs repl
 | Argument | Type | Required | Description |
 |---|---|---|---|
 | `site` | string |  | Site name/ID as used in the API (e.g. 'default'). Defaults to the configured site. See unifi_list_sites. |
-| `id` | string |  | AP group ID to update; omit to create |
+| `id` | string |  | AP group ID to update (only the fields passed are changed). Omit to create a new one. |
 | `name` | string |  | Group name (required when creating) |
 | `device_macs` | string[] |  | MAC addresses of the APs in the group (replaces the current list) |
 
@@ -512,7 +512,7 @@ Create a switch port profile (omit id) or update one (pass id; only the given fi
 | Argument | Type | Required | Description |
 |---|---|---|---|
 | `site` | string |  | Site name/ID as used in the API (e.g. 'default'). Defaults to the configured site. See unifi_list_sites. |
-| `id` | string |  | Port profile ID to update; omit to create |
+| `id` | string |  | Port profile ID to update (only the fields passed are changed). Omit to create a new one. |
 | `name` | string |  | Profile name (required when creating) |
 | `native_network_id` | string |  | Native (untagged) network ID (see unifi_list_networks) |
 | `tagged_vlan_mgmt` | `"auto"` \| `"block_all"` \| `"custom"` |  | Tagged VLANs: auto (allow all), block_all (native VLAN only) or custom (allow all except excluded_network_ids) |
@@ -773,7 +773,7 @@ Change a WAN interface's connection type (DHCP/static/PPPoE), VLAN, DNS, failove
 | Argument | Type | Required | Description |
 |---|---|---|---|
 | `site` | string |  | Site name/ID as used in the API (e.g. 'default'). Defaults to the configured site. See unifi_list_sites. |
-| `id` | string | yes | WAN network (see unifi_list_wans) ID (the `id` field returned by the matching list tool) |
+| `id` | string | yes | WAN network ID (the `id` field returned by unifi_list_wans) |
 | `type` | `"dhcp"` \| `"static"` \| `"pppoe"` |  | Connection type |
 | `static_ip` | string |  | Static WAN IP (type static) |
 | `netmask` | string |  | Static WAN netmask, e.g. 255.255.255.0 |
@@ -1491,7 +1491,7 @@ Create a static route (name and destination required; next_hop for type=nexthop,
 | Argument | Type | Required | Description |
 |---|---|---|---|
 | `site` | string |  | Site name/ID as used in the API (e.g. 'default'). Defaults to the configured site. See unifi_list_sites. |
-| `id` | string |  | Route ID to update (only the fields passed are changed). Omit to create. |
+| `id` | string |  | Route ID to update (only the fields passed are changed). Omit to create a new one. |
 | `name` | string |  | Route name (required on create) |
 | `enabled` | boolean |  | Whether the route is active (default true on create) |
 | `type` | `"nexthop"` \| `"interface"` \| `"blackhole"` |  | nexthop: via a gateway IP; interface: out of an interface (WAN1/WAN2 or a network ID); blackhole: drop |
@@ -1534,7 +1534,7 @@ Create a traffic route (description, matching_target and network_id required) or
 | Argument | Type | Required | Description |
 |---|---|---|---|
 | `site` | string |  | Site name/ID as used in the API (e.g. 'default'). Defaults to the configured site. See unifi_list_sites. |
-| `id` | string |  | Traffic route ID to update (only the fields passed are changed). Omit to create. |
+| `id` | string |  | Traffic route ID to update (only the fields passed are changed). Omit to create a new one. |
 | `description` | string |  | Route name |
 | `enabled` | boolean |  | Whether the route is active |
 | `matching_target` | `"DOMAIN"` \| `"IP"` \| `"REGION"` \| `"INTERNET"` |  | What the route matches (required on create) |
@@ -2023,9 +2023,9 @@ List controller alarms (alerts), newest first, with time, key, subsystem and mes
 
 ### unifi_archive_alarms
 
-🟠 write
+🟠 write · destructive
 
-Archive one alarm by ID, or all alarms when no ID is given.
+Archive one alarm by ID, or all alarms when no ID is given. Archived alarms can't be restored.
 
 | Argument | Type | Required | Description |
 |---|---|---|---|
@@ -2247,7 +2247,7 @@ Create a new site on the controller. Returns its API name (used as `site` by oth
 
 ### unifi_rename_site
 
-🟠 write
+🟠 write · destructive
 
 Change a site's display name (description). The API name stays the same.
 
