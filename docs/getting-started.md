@@ -111,7 +111,7 @@ MCP_AUTH_TOKEN=a-long-random-string # required; generate one with: openssl rand 
 UNIFI_TLS_FINGERPRINT=AB:CD:…       # the console's certificate (see below)
 ```
 
-The server won't start without `MCP_AUTH_TOKEN` (at least 16 characters). For an `https` controller it also won't start until you say how to check the controller's certificate. Pin the console's self-signed certificate with `UNIFI_TLS_FINGERPRINT`, so nobody on the network can impersonate the controller; [Security](security.md#about-tls-to-the-controller) shows how to get the fingerprint. Alternatively, trust its CA with `UNIFI_CA_FILE`, or set `UNIFI_VERIFY_SSL=true` for a publicly trusted certificate. `example.env` sets `UNIFI_VERIFY_SSL=false`, which skips the check: it works, but anyone on the network path could impersonate the controller.
+The server won't start without `MCP_AUTH_TOKEN` (at least 16 characters). For an `https` controller it also won't start until you say how to check the controller's certificate. Pin the console's self-signed certificate with `UNIFI_TLS_FINGERPRINT`, so nobody on the network can impersonate the controller; [Security](security.md#about-tls-to-the-controller) shows how to get the fingerprint. Alternatively, trust its CA with `UNIFI_CA_FILE`, or set `UNIFI_VERIFY_SSL=true` for a publicly trusted certificate. `example.env` has the command to get the fingerprint. `UNIFI_VERIFY_SSL=false` skips the check: it works, but anyone on the network path could impersonate the controller.
 
 Start it:
 

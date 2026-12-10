@@ -6,6 +6,10 @@ For unifi-mcp, the "public API" is the set of tool names, their arguments and th
 
 ## [Unreleased]
 
+### Changed
+
+- `example.env` no longer turns off TLS certificate checking. Set `UNIFI_TLS_FINGERPRINT` (the file has the command to get it), or uncomment one of the alternatives. `.env` files already copied from it are unaffected.
+
 ### Fixed
 
 - `unifi_save_traffic_route` now refuses an update that would send every client's internet traffic through the route (`matching_target: INTERNET` with all clients), as creating one already did. Routes already set up that way can still be edited.

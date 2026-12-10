@@ -10,7 +10,7 @@
 
 | Guide | What's in it |
 |---|---|
-| [Getting started](getting-started.md) | Credentials, running the container, connecting Claude Code, first questions |
+| [Getting started](getting-started.md) | Credentials, installing with Homebrew or Docker, connecting Claude Code, first questions |
 | [Connecting MCP clients](clients.md) | Claude Code, Claude Desktop, VS Code, Cursor, Codex, generic clients, stdio mode |
 | [Configuration](configuration.md) | Every environment variable, Docker secrets, choosing toolsets, example configs |
 | [Using unifi-mcp](usage.md) | Example questions, built-in prompts, how saves, deletes, secrets and `extra` work |
