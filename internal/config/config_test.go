@@ -108,6 +108,9 @@ func TestValidation(t *testing.T) {
 		{"MCP_TRANSPORT", "sse", `MCP_TRANSPORT must be stdio or http, got "sse"`},
 		{"UNIFI_TIMEOUT_MS", "-1", `UNIFI_TIMEOUT_MS must be a positive integer, got "-1"`},
 		{"UNIFI_TIMEOUT_MS", "abc", `UNIFI_TIMEOUT_MS must be a positive integer, got "abc"`},
+		{"UNIFI_TIMEOUT_MS", "99999999999999", `UNIFI_TIMEOUT_MS must be at most 86400000 (24 hours), got 99999999999999`},
+		{"UNIFI_URL", "unifi.local:8443", `UNIFI_URL must start with https:// (or http://), got unifi.local:8443`},
+		{"UNIFI_URL", "ftp://unifi.local", `UNIFI_URL must start with https:// (or http://), got ftp://unifi.local`},
 		{"MCP_HTTP_PORT", "http", `MCP_HTTP_PORT must be a positive integer, got "http"`},
 		{"UNIFI_TLS_FINGERPRINT", "abc", `UNIFI_TLS_FINGERPRINT: "abc" is not a SHA-256 certificate fingerprint (64 hex digits, optionally colon-separated)`},
 	} {

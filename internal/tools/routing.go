@@ -217,6 +217,11 @@ func registerRouting(c *Context) {
 					return nil, err
 				}
 				merged := ojson.Spread(current, patch, a.Get("extra"))
+				// Refuse an update that turns a route into one sending every client's internet
+				// traffic elsewhere, but leave alone routes that were already set up that way.
+				if internetToAllClients(merged) && !internetToAllClients(current) {
+					return nil, errInternetTargets
+				}
 				e, err := enc(id)
 				if err != nil {
 					return nil, err
@@ -230,16 +235,8 @@ func registerRouting(c *Context) {
 			if !a.Truthy("description") || !a.Truthy("matching_target") || !a.Truthy("network_id") {
 				return nil, errorf("description, matching_target and network_id are required to create a traffic route")
 			}
-			if a.Str("matching_target") == "INTERNET" {
-				explicit := false
-				for _, t := range arr(patch.Get("target_devices")) {
-					if !ojson.StrictEq(ojson.Get(t, "type"), "ALL_CLIENTS") {
-						explicit = true
-					}
-				}
-				if !explicit {
-					return nil, errorf("INTERNET traffic routes need explicit client_macs or network_ids")
-				}
+			if internetToAllClients(patch) {
+				return nil, errInternetTargets
 			}
 			body := ojson.Spread(ojson.New(
 				"enabled", true,
@@ -272,4 +269,20 @@ func registerRouting(c *Context) {
 		Input:       props(siteArg(), idArg("Traffic route")),
 		Handler:     deleteHandler(c, "trafficroutes", true),
 	})
+}
+
+var errInternetTargets = errorf("INTERNET traffic routes need explicit client_macs or network_ids")
+
+// internetToAllClients reports whether a traffic route sends all internet traffic
+// without naming the clients or networks it applies to.
+func internetToAllClients(route any) bool {
+	if !ojson.StrictEq(ojson.Get(route, "matching_target"), "INTERNET") {
+		return false
+	}
+	for _, t := range arr(ojson.Get(route, "target_devices")) {
+		if !ojson.StrictEq(ojson.Get(t, "type"), "ALL_CLIENTS") {
+			return false
+		}
+	}
+	return true
 }

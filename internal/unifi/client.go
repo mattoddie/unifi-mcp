@@ -366,6 +366,11 @@ func (c *Client) detectUnifiOS(ctx context.Context) (bool, error) {
 	}
 	_, _ = io.Copy(io.Discard, io.LimitReader(res.Body, 1<<20))
 	res.Body.Close()
+	// A console that is still booting answers 5xx. Don't take that as "legacy":
+	// the result is cached, so report it and detect again on the next call.
+	if res.StatusCode >= 500 {
+		return false, fmt.Errorf("UniFi controller at %s answered HTTP %d while detecting its type; it may still be starting. Try again shortly, or set UNIFI_CONTROLLER_TYPE to skip detection", c.cfg.URL, res.StatusCode)
+	}
 	return res.StatusCode == 200, nil
 }
 

@@ -125,13 +125,26 @@ func serve() error {
 		ReadTimeout:       60 * time.Second,
 		IdleTimeout:       120 * time.Second,
 	}
+	return serveUntilDone(ctx, srv, ln, cfg.HTTP, 5*time.Second)
+}
+
+// serveUntilDone serves until ctx is done, then gives in-flight requests up to
+// grace to finish. Serve returns as soon as Shutdown starts, so this waits for
+// Shutdown itself: otherwise the process would exit mid tool call.
+func serveUntilDone(ctx context.Context, srv *http.Server, ln net.Listener, cfg config.HTTP, grace time.Duration) error {
+	drained := make(chan struct{})
 	go func() {
+		defer close(drained)
 		<-ctx.Done()
-		shutdown, cancel := context.WithTimeout(context.Background(), 5*time.Second)
+		shutdown, cancel := context.WithTimeout(context.Background(), grace)
 		defer cancel()
 		_ = srv.Shutdown(shutdown)
 	}()
-	return httpserver.Serve(srv, ln, cfg.HTTP)
+	if err := httpserver.Serve(srv, ln, cfg); err != nil {
+		return err
+	}
+	<-drained
+	return nil
 }
 
 func healthcheck() error {
