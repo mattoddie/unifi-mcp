@@ -19,6 +19,7 @@ For unifi-mcp, the "public API" is the set of tool names, their arguments and th
 - `UNIFI_URL` without `https://` or `http://` (for example `unifi.local:8443`) is refused at startup, instead of failing on the first request.
 - `UNIFI_TIMEOUT_MS` above 24 hours is refused at startup. Very large values used to overflow into a negative timeout that failed every request.
 - In read-only mode, the server instructions no longer describe the `unifi_save_*` tools, which only exist with writes enabled.
+- A list result too big for the 256 KB output limit now keeps as many whole items as fit, with `returned` updated and a `truncated` note, instead of being cut off mid-item. The output stays valid JSON.
 
 ## [0.10.2] - 2026-12-06
 

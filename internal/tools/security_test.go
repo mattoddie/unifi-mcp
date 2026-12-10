@@ -1,6 +1,8 @@
 package tools
 
 import (
+	"encoding/json"
+	"fmt"
 	"net/url"
 	"strings"
 	"testing"
@@ -244,6 +246,30 @@ func TestLargeOutputIsTruncated(t *testing.T) {
 	small := text(callRaw(t, env.mcp, "unifi_api_request", `{"path":"/api/self/sites"}`))
 	if strings.Contains(small, "truncated") {
 		t.Error("small output truncated")
+	}
+}
+
+// A list result that's too big keeps as many whole items as fit, so it stays valid JSON.
+func TestLargeListKeepsWholeItems(t *testing.T) {
+	items := make([]any, 0, 5000)
+	for i := 0; i < 5000; i++ {
+		items = append(items, ojson.New("name", strings.Repeat("x", 100), "i", float64(i)))
+	}
+	out := text(ok(ojson.New("total", 7000, "returned", len(items), "items", items)))
+	if len(out) > MaxOutputBytes {
+		t.Fatalf("%d bytes", len(out))
+	}
+	var got struct {
+		Total     int    `json:"total"`
+		Returned  int    `json:"returned"`
+		Items     []any  `json:"items"`
+		Truncated string `json:"truncated"`
+	}
+	if err := json.Unmarshal([]byte(out), &got); err != nil {
+		t.Fatalf("not valid JSON: %v", err)
+	}
+	if got.Total != 7000 || got.Returned < 1000 || got.Returned >= 5000 || got.Returned != len(got.Items) || !strings.Contains(got.Truncated, fmt.Sprintf("first %d of 5000", got.Returned)) {
+		t.Errorf("total %d, returned %d, items %d, truncated %q", got.Total, got.Returned, len(got.Items), got.Truncated)
 	}
 }
 
