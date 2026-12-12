@@ -6,6 +6,10 @@ For unifi-mcp, the "public API" is the set of tool names, their arguments and th
 
 ## [Unreleased]
 
+## [0.10.4] - 2026-12-12
+
+A patch release with Go 1.27.5's security fixes and an MCP Go SDK fix for integer arguments. unifi-mcp still has 148 tools (60 read, 59 write and 29 delete) and 5 prompts.
+
 ### Fixed
 
 - Integer arguments written as `3.0` or `1e2` are accepted again. Updated the official MCP Go SDK to 1.9.1, which fixes this regression from 1.9.0.
@@ -307,7 +311,8 @@ This release fixes alarms and DPI statistics on Network 10.6 and later, and rena
 - Multi-arch Docker image (`linux/amd64`, `linux/arm64`) published to GHCR on each release, with SBOM and provenance attestation.
 - Documentation, including a tool reference generated from the code.
 
-[Unreleased]: https://github.com/mattoddie/unifi-mcp/compare/v0.10.3...HEAD
+[Unreleased]: https://github.com/mattoddie/unifi-mcp/compare/v0.10.4...HEAD
+[0.10.4]: https://github.com/mattoddie/unifi-mcp/compare/v0.10.3...v0.10.4
 [0.10.3]: https://github.com/mattoddie/unifi-mcp/compare/v0.10.2...v0.10.3
 [0.10.2]: https://github.com/mattoddie/unifi-mcp/compare/v0.10.1...v0.10.2
 [0.10.1]: https://github.com/mattoddie/unifi-mcp/compare/v0.10.0...v0.10.1
