@@ -6,6 +6,14 @@ For unifi-mcp, the "public API" is the set of tool names, their arguments and th
 
 ## [Unreleased]
 
+### Fixed
+
+- Integer arguments written as `3.0` or `1e2` are accepted again. Updated the official MCP Go SDK to 1.9.1, which fixes this regression from 1.9.0.
+
+### Security
+
+- Built with Go 1.27.5, which fixes five vulnerabilities in the standard library's `net/http`, `encoding/json` and media type parsing (GO-2026-7037, GO-2026-7038, GO-2026-7049, GO-2026-7051 and GO-2026-7052).
+
 ## [0.10.3] - 2026-12-10
 
 A fix release from a full review. It closes a gap in the traffic route safety check, checks MAC and IP address arguments strictly, redacts raw system log entries, and makes shutdown and controller detection more robust. unifi-mcp still has 148 tools (60 read, 59 write and 29 delete) and 5 prompts.
