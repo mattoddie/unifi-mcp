@@ -385,6 +385,10 @@ func Round(x float64) float64 {
 	if math.IsNaN(x) || math.IsInf(x, 0) {
 		return x
 	}
+	// Once Round is inlined, arm64 may fuse the caller's multiply into x-r
+	// below (FNMSUB), skipping the rounding of x: Round(f/1000*10) then sees
+	// 8660.49999… instead of 8660.5. The explicit conversion forces it.
+	x = float64(x)
 	r := math.Floor(x)
 	if x-r >= 0.5 {
 		r++

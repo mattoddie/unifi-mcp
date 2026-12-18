@@ -6,6 +6,10 @@ For unifi-mcp, the "public API" is the set of tool names, their arguments and th
 
 ## [Unreleased]
 
+### Fixed
+
+- Rounded values, such as client link rates in Mbps, could be off by one in the last digit on arm64 (Apple silicon, Raspberry Pi), where the compiler fused the rounding arithmetic. `tx_rate_mbps` for 866050 kbps showed `866` instead of `866.1` ([#105](https://github.com/mattoddie/unifi-mcp/issues/105)).
+
 ## [0.10.4] - 2026-12-12
 
 A patch release with Go 1.27.5's security fixes and an MCP Go SDK fix for integer arguments. unifi-mcp still has 148 tools (60 read, 59 write and 29 delete) and 5 prompts.

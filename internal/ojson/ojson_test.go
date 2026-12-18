@@ -87,6 +87,17 @@ func TestSemantics(t *testing.T) {
 	if Round(2.5) != 3 || Round(-2.5) != -2 || Round(866.05*10)/10 != 866.1 {
 		t.Error("Round")
 	}
+	for in, want := range map[float64]float64{0.49999999999999994: 0, -0.5: 0, 4503599627370497: 4503599627370497, -4503599627370497: -4503599627370497} {
+		if got := Round(in); got != want {
+			t.Errorf("Round(%v) = %v", in, got)
+		}
+	}
+	// Computed at run time, so the multiply can be fused into Round on arm64.
+	for _, kbps := range []float64{866050, 1250} {
+		if got, want := Round(kbps/1000*10)/10, map[float64]float64{866050: 866.1, 1250: 1.3}[kbps]; got != want {
+			t.Errorf("Round(%v/1000*10)/10 = %v, want %v", kbps, got, want)
+		}
+	}
 	if String([]any{1.0, nil, "a"}) != "1,,a" || String(New()) != "[object Object]" || String(Undefined) != "undefined" {
 		t.Error("String")
 	}
