@@ -6,6 +6,10 @@ For unifi-mcp, the "public API" is the set of tool names, their arguments and th
 
 ## [Unreleased]
 
+## [0.10.5] - 2026-12-18
+
+A patch release that fixes rounding on arm64. unifi-mcp still has 148 tools (60 read, 59 write and 29 delete) and 5 prompts.
+
 ### Fixed
 
 - Rounded values, such as client link rates in Mbps, could be off by one in the last digit on arm64 (Apple silicon, Raspberry Pi), where the compiler fused the rounding arithmetic. `tx_rate_mbps` for 866050 kbps showed `866` instead of `866.1` ([#105](https://github.com/mattoddie/unifi-mcp/issues/105)).
@@ -315,7 +319,8 @@ This release fixes alarms and DPI statistics on Network 10.6 and later, and rena
 - Multi-arch Docker image (`linux/amd64`, `linux/arm64`) published to GHCR on each release, with SBOM and provenance attestation.
 - Documentation, including a tool reference generated from the code.
 
-[Unreleased]: https://github.com/mattoddie/unifi-mcp/compare/v0.10.4...HEAD
+[Unreleased]: https://github.com/mattoddie/unifi-mcp/compare/v0.10.5...HEAD
+[0.10.5]: https://github.com/mattoddie/unifi-mcp/compare/v0.10.4...v0.10.5
 [0.10.4]: https://github.com/mattoddie/unifi-mcp/compare/v0.10.3...v0.10.4
 [0.10.3]: https://github.com/mattoddie/unifi-mcp/compare/v0.10.2...v0.10.3
 [0.10.2]: https://github.com/mattoddie/unifi-mcp/compare/v0.10.1...v0.10.2
