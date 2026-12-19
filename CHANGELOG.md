@@ -6,6 +6,10 @@ For unifi-mcp, the "public API" is the set of tool names, their arguments and th
 
 ## [Unreleased]
 
+## [0.10.6] - 2026-12-19
+
+A patch release that makes the history tools work on Network 11, which moved history to a new statistics engine. No tool or argument names change. unifi-mcp still has 148 tools (60 read, 59 write and 29 delete) and 5 prompts.
+
 ### Added
 
 - On Network 11, `unifi_get_traffic_report` also returns WAN latency and availability (`site`) and gateway temperature (`gw`).
@@ -329,7 +333,8 @@ This release fixes alarms and DPI statistics on Network 10.6 and later, and rena
 - Multi-arch Docker image (`linux/amd64`, `linux/arm64`) published to GHCR on each release, with SBOM and provenance attestation.
 - Documentation, including a tool reference generated from the code.
 
-[Unreleased]: https://github.com/mattoddie/unifi-mcp/compare/v0.10.5...HEAD
+[Unreleased]: https://github.com/mattoddie/unifi-mcp/compare/v0.10.6...HEAD
+[0.10.6]: https://github.com/mattoddie/unifi-mcp/compare/v0.10.5...v0.10.6
 [0.10.5]: https://github.com/mattoddie/unifi-mcp/compare/v0.10.4...v0.10.5
 [0.10.4]: https://github.com/mattoddie/unifi-mcp/compare/v0.10.3...v0.10.4
 [0.10.3]: https://github.com/mattoddie/unifi-mcp/compare/v0.10.2...v0.10.3
