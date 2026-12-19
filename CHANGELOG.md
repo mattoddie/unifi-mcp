@@ -6,6 +6,16 @@ For unifi-mcp, the "public API" is the set of tool names, their arguments and th
 
 ## [Unreleased]
 
+### Added
+
+- On Network 11, `unifi_get_traffic_report` also returns WAN latency and availability (`site`) and gateway temperature (`gw`).
+
+### Fixed
+
+- `unifi_get_traffic_report` returned nothing on Network 11, which moved history to a new statistics engine. It now reads that engine, with the same field names. On Network 11 the result is an object with `source`, `interval`, `from`, `to` and `rows`, at most 720 hours long, and monthly buckets aren't available. The engine keeps hourly points for about a week and 8-hour points beyond, so finer buckets are coarsened, with a `note`.
+- `unifi_get_speedtest_results` returned nothing on Network 11. It now reads the v2 speed test history.
+- `unifi_list_anomalies` returned an empty list on Network 11, which no longer reports anomalies. It now says so.
+
 ## [0.10.5] - 2026-12-18
 
 A patch release that fixes rounding on arm64. unifi-mcp still has 148 tools (60 read, 59 write and 29 delete) and 5 prompts.

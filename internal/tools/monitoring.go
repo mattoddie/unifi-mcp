@@ -301,7 +301,7 @@ func registerMonitoring(c *Context) {
 
 	c.add(Def{
 		Toolset: "monitoring", Name: "unifi_get_traffic_report", Title: "Get traffic/usage report",
-		Description: "Get historical time-series statistics in buckets of 5 minutes to a month. scope=site for whole-site traffic and client counts, gw for gateway CPU/memory/WAN traffic, ap for per-AP traffic, user for per-client traffic (pass macs). For traffic by application use unifi_get_dpi_stats.",
+		Description: "Get historical time-series statistics in buckets of 5 minutes to a month. scope=site for whole-site traffic and client counts, gw for gateway CPU/memory/WAN traffic, ap for per-AP traffic, user for per-client traffic (pass macs). On Network 11 it reads the new statistics engine and returns {source, interval, from, to, rows}: up to 720 hours and no monthly buckets. The engine keeps hourly points for a week and 8-hour points beyond, so finer buckets are coarsened (with a note), and daily buckets over a week can put up to an hour on the neighbouring day outside UTC. For traffic by application use unifi_get_dpi_stats.",
 		Input: props(
 			siteArg(),
 			P("scope", Enum("site", "gw", "ap", "user").D("What to report on")),
@@ -318,6 +318,13 @@ func registerMonitoring(c *Context) {
 			scope := a.Str("scope")
 			end := nowMs()
 			start := end - a.NumOr("hours", defaultLookbackHours[interval])*3600000
+			src, err := c.stats.source(ctx, client)
+			if err != nil {
+				return nil, err
+			}
+			if src == statsModern {
+				return c.modernTrafficReport(ctx, a, scope, interval, start, end)
+			}
 			attrs := a.Arr("attrs")
 			if attrs == nil {
 				attrs = ojson.Strings(reportAttrs[scope])
@@ -336,6 +343,9 @@ func registerMonitoring(c *Context) {
 			res, err := client.SitePostRead(ctx, c.site(a), "stat/report/"+interval+"."+scope, body)
 			if err != nil {
 				return nil, err
+			}
+			if src == statsUnknown && len(arr(res)) == 0 {
+				return nil, errorf("The legacy report returned nothing and the Network 11 statistics engine check failed; retry the call.")
 			}
 			return mapObjs(res, func(row *Obj) any {
 				rest := row.Without("oid", "o", "site_id")
@@ -390,7 +400,7 @@ func registerMonitoring(c *Context) {
 	speedtestList := recent("server")
 	c.add(Def{
 		Toolset: "monitoring", Name: "unifi_get_speedtest_results", Title: "Get speed test history",
-		Description: "List the gateway's WAN speed test results, newest first (default last 168 hours): time, download and upload in Mbps, latency in ms and test server.",
+		Description: "List the gateway's WAN speed test results, newest first (default last 168 hours): time, download and upload in Mbps, latency in ms, and the test server (older versions) or WAN interface (Network 11, from the v2 speedtest history).",
 		Hints: []Hint{
 			seeTool("unifi_run_speedtest", "Start a new test with unifi_run_speedtest."),
 		},
@@ -401,6 +411,32 @@ func registerMonitoring(c *Context) {
 		),
 		Handler: func(ctx context.Context, a Args) (any, error) {
 			end := nowMs()
+			// Network 11 keeps the history behind the v2 speedtest endpoint.
+			if v2, err := client.V2(ctx, "GET", c.site(a), "speedtest", ojson.Undefined); err == nil {
+				data := ojson.Get(v2, "data")
+				if ojson.IsUndefined(data) {
+					data = v2
+				}
+				var results []any
+				for _, r := range arr(data) {
+					if ojson.ToNumber(ojson.Get(r, "time")) >= end-a.NumOr("hours", 168)*3600000 {
+						results = append(results, r)
+					}
+				}
+				sortDesc(results, 0, "time")
+				return speedtestList.result(a, results, func(r *Obj) any {
+					return unifi.Compact(
+						"time", unifi.IsoTime(r.Get("time")),
+						"download_mbps", r.Get("download_mbps"),
+						"upload_mbps", r.Get("upload_mbps"),
+						"latency_ms", r.Get("latency_ms"),
+						"interface", r.Get("interface_name"),
+						"wan", r.Get("wan_networkgroup"),
+					)
+				}, nil), nil
+			} else if httpStatus(err) != 404 {
+				return nil, err
+			}
 			res, err := client.SitePostRead(ctx, c.site(a), "stat/report/archive.speedtest", ojson.New(
 				"attrs", ojson.Strings([]string{"xput_download", "xput_upload", "latency", "rundate", "server", "time"}),
 				"start", end-a.NumOr("hours", 168)*3600000,
@@ -615,7 +651,7 @@ func registerMonitoring(c *Context) {
 	anomalyList := recent()
 	c.add(Def{
 		Toolset: "monitoring", Name: "unifi_list_anomalies", Title: "List anomalies",
-		Description: "List anomalies the controller detected per client or device (e.g. high latency, DNS timeouts, poor WiFi experience), default last 24 hours. Rows are returned as the controller reports them; not available on every Network version.",
+		Description: "List anomalies the controller detected per client or device (e.g. high latency, DNS timeouts, poor WiFi experience), default last 24 hours. Rows are returned as the controller reports them. Network 11 no longer reports anomalies, so there the tool returns an error rather than an empty list.",
 		Input: props(
 			siteArg(),
 			P("hours", Number().Positive().Max(24*30).Opt().D("Look back this many hours (default 24)")),
@@ -626,6 +662,15 @@ func registerMonitoring(c *Context) {
 			res, err := client.SitePostRead(ctx, c.site(a), "stat/anomalies", ojson.New("start", end-a.NumOr("hours", 24)*3600000, "end", end))
 			if err != nil {
 				return nil, err
+			}
+			if len(arr(res)) == 0 {
+				src, err := c.stats.source(ctx, client)
+				if err != nil {
+					return nil, err
+				}
+				if src == statsModern {
+					return nil, errorf("Anomalies aren't available on Network 11: the controller answers stat/anomalies with no rows and has no replacement, so an empty list wouldn't mean none were found.")
+				}
 			}
 			// Row shape varies by version, so rows are returned as-is apart from readable timestamps.
 			return anomalyList.result(a, arr(res), func(r *Obj) any {

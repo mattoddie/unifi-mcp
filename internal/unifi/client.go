@@ -726,6 +726,12 @@ func (c *Client) networkError(err error) *Error {
 
 var tlsProblem = regexp.MustCompile(`(?i)CERT|SELF_SIGNED|UNABLE_TO_VERIFY|ALTNAME`)
 
+// StatsGet reads Network 11's statistics engine (/v2/api/stats/<path>),
+// which is controller-wide rather than per site.
+func (c *Client) StatsGet(ctx context.Context, path string, query []Param) (any, error) {
+	return c.Request(ctx, "GET", "/v2/api/stats/"+path, &Options{Body: ojson.Undefined, Query: query})
+}
+
 // V2Query is V2 with query string parameters.
 func (c *Client) V2Query(ctx context.Context, method, site, path string, query []Param) (any, error) {
 	seg, err := PathSegment(site, "site")

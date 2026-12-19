@@ -23,6 +23,7 @@ UniFi Network has three API styles. unifi-mcp uses whichever fits each feature:
 | Classic | `/api/s/<site>/…` | Most things: devices, clients, WLANs, networks, legacy firewall, stats, events, settings |
 | v2 | `/v2/api/site/<site>/…` | Newer features: traffic rules and routes, zone-based firewall policies, QoS, NAT and ACL rules, object-oriented network policies, traffic flows, local DNS, system log, content filtering |
 | Integration (official) | `/integration/v1/…` | Firewall zone editing and policy ordering. Needs an API key. |
+| Statistics engine | `/v2/api/stats/…` | History on Network 11 (`unifi_get_traffic_report`). Needs the Full Admin role. |
 
 Ubiquiti doesn't document the classic and v2 APIs, and they change between releases. Some features need a recent version:
 
@@ -49,6 +50,7 @@ Ubiquiti doesn't document the classic and v2 APIs, and they change between relea
 
 Network 11 needs UniFi OS 6.0 or later. These changes affect unifi-mcp:
 
+- **History moved to a new statistics engine.** The classic `stat/report` endpoints return nothing, so `unifi_get_traffic_report` reads `/v2/api/stats` instead. It keeps at most 30 days and has no monthly buckets. The engine keeps hourly points for about a week and 8-hour points beyond, so finer buckets over longer windows are coarsened, and daily buckets over a week can put up to an hour on the neighbouring day outside UTC. Speed test history comes from the v2 `speedtest` endpoint. Anomalies have no replacement, so `unifi_list_anomalies` returns an error rather than an empty list. The statistics engine only answers up to its own clock, so if the machine running unifi-mcp is hours ahead of the controller, history comes back empty; keep both clocks in sync.
 - **Every site uses the zone-based firewall.** Network 11 migrates all remaining sites automatically. The legacy firewall rule tools (`unifi_list_firewall_rules`, `unifi_save_firewall_rule`, `unifi_delete_firewall_rule`) no longer apply. Use the firewall policy and zone tools instead.
 - **USG gateways aren't supported.** With a USG, stay on Network 10.6 or earlier.
 - **No self-hosted Network application.** See [Controllers](#controllers).

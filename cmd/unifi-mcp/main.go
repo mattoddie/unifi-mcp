@@ -16,6 +16,7 @@ import (
 	"os/signal"
 	"syscall"
 	"time"
+	_ "time/tzdata" // daily statistics buckets need the site's time zone, and Windows and minimal images have no zoneinfo
 
 	"github.com/modelcontextprotocol/go-sdk/mcp"
 
