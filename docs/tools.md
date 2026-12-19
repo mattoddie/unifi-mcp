@@ -2036,7 +2036,7 @@ Archive one alarm by ID, or all alarms when no ID is given. Archived alarms can'
 
 🟢 read
 
-Get historical time-series statistics in buckets of 5 minutes to a month. scope=site for whole-site traffic and client counts, gw for gateway CPU/memory/WAN traffic, ap for per-AP traffic, user for per-client traffic (pass macs). For traffic by application use unifi_get_dpi_stats.
+Get historical time-series statistics in buckets of 5 minutes to a month. scope=site for whole-site traffic and client counts, gw for gateway CPU/memory/WAN traffic, ap for per-AP traffic, user for per-client traffic (pass macs). On Network 11 it reads the new statistics engine and returns {source, interval, from, to, rows}: up to 720 hours and no monthly buckets. The engine keeps hourly points for a week and 8-hour points beyond, so finer buckets are coarsened (with a note), and daily buckets over a week can put up to an hour on the neighbouring day outside UTC. For traffic by application use unifi_get_dpi_stats.
 
 | Argument | Type | Required | Description |
 |---|---|---|---|
@@ -2065,7 +2065,7 @@ Get deep packet inspection (traffic identification) statistics, by application o
 
 🟢 read
 
-List the gateway's WAN speed test results, newest first (default last 168 hours): time, download and upload in Mbps, latency in ms and test server. Start a new test with unifi_run_speedtest.
+List the gateway's WAN speed test results, newest first (default last 168 hours): time, download and upload in Mbps, latency in ms, and the test server (older versions) or WAN interface (Network 11, from the v2 speedtest history). Start a new test with unifi_run_speedtest.
 
 | Argument | Type | Required | Description |
 |---|---|---|---|
@@ -2149,7 +2149,7 @@ List guest portal/hotspot authorizations, newest first (default last 168 hours):
 
 🟢 read
 
-List anomalies the controller detected per client or device (e.g. high latency, DNS timeouts, poor WiFi experience), default last 24 hours. Rows are returned as the controller reports them; not available on every Network version.
+List anomalies the controller detected per client or device (e.g. high latency, DNS timeouts, poor WiFi experience), default last 24 hours. Rows are returned as the controller reports them. Network 11 no longer reports anomalies, so there the tool returns an error rather than an empty list.
 
 | Argument | Type | Required | Description |
 |---|---|---|---|

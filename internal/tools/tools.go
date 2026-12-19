@@ -47,6 +47,8 @@ type Context struct {
 	audit *auditLog
 	// dpi caches the traffic identification names for unifi_get_dpi_stats.
 	dpi *dpiCatalog
+	// stats caches the Network 11 statistics engine lookups.
+	stats *statsEngine
 	// defs are the tools queued by add, registered by registerAll.
 	defs []Def
 	// willRegister names the tools registerAll registers, for Def.Hints.
