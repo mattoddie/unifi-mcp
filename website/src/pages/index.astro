@@ -4,6 +4,9 @@ import { toolsets, totals } from "../lib/tools";
 import { DESCRIPTION as description } from "../lib/llms";
 
 const GITHUB = "https://github.com/mattoddie/unifi-mcp";
+// The site is served under a path (see site.config.mjs); BASE_URL ends in a slash.
+const base = import.meta.env.BASE_URL;
+const home = new URL(base, Astro.site);
 const VIDEO = { id: "9kTSK8mmHLQ", title: "Talk to your UniFi network with AI: the unifi-mcp trailer", seconds: 115 };
 const title = "unifi-mcp: UniFi MCP server for Claude and AI assistants";
 
@@ -70,15 +73,15 @@ const neighbourArcs = [28, 52, 76, 100, 124].map((r) => arc(1285, 724, r, 72));
     <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
     <title>{title}</title>
     <meta name="description" content={description} />
-    <link rel="canonical" href={Astro.site} />
-    <link rel="icon" href="/favicon.svg" type="image/svg+xml" />
+    <link rel="canonical" href={home} />
+    <link rel="icon" href={`${base}favicon.svg`} type="image/svg+xml" />
     <meta name="theme-color" content="#07080f" />
     <meta property="og:type" content="website" />
     <meta property="og:site_name" content="unifi-mcp" />
     <meta property="og:title" content={title} />
     <meta property="og:description" content={description} />
-    <meta property="og:url" content={Astro.site} />
-    <meta property="og:image" content={new URL("/og.png", Astro.site)} />
+    <meta property="og:url" content={home} />
+    <meta property="og:image" content={new URL("og.png", home)} />
     <meta property="og:image:width" content="1200" />
     <meta property="og:image:height" content="630" />
     <meta property="og:image:alt" content={title} />
@@ -90,7 +93,7 @@ const neighbourArcs = [28, 52, 76, 100, 124].map((r) => arc(1285, 724, r, 72));
         "@type": "SoftwareSourceCode",
         name: "unifi-mcp",
         description,
-        url: Astro.site?.href,
+        url: home.href,
         codeRepository: GITHUB,
         license: "https://opensource.org/licenses/MIT",
         runtimePlatform: ["macOS", "Linux", "Windows", "Docker"],
@@ -105,7 +108,7 @@ const neighbourArcs = [28, 52, 76, 100, 124].map((r) => arc(1285, 724, r, 72));
         "@type": "VideoObject",
         name: VIDEO.title,
         description: "Ask your UniFi network questions in plain English, and let your AI assistant fix what it finds.",
-        thumbnailUrl: new URL("/trailer-poster.jpg", Astro.site).href,
+        thumbnailUrl: new URL("trailer-poster.jpg", home).href,
         uploadDate: "2026-11-30",
         duration: `PT1M${VIDEO.seconds - 60}S`,
         embedUrl: `https://www.youtube-nocookie.com/embed/${VIDEO.id}`,
@@ -124,14 +127,14 @@ const neighbourArcs = [28, 52, 76, 100, 124].map((r) => arc(1285, 724, r, 72));
 
     <header class="nav">
       <div class="wrap nav-inner">
-        <a class="brand" href="/" aria-label="unifi-mcp home">
+        <a class="brand" href={base} aria-label="unifi-mcp home">
           <span class="brand-logo" set:html={logo} />
           <span>unifi-mcp</span>
         </a>
         <nav aria-label="Main">
-          <a href="/docs/">Docs</a>
-          <a href="/docs/tools/">Tools</a>
-          <a href="/docs/getting-started/" class="hide-sm">Get started</a>
+          <a href={`${base}docs/`}>Docs</a>
+          <a href={`${base}docs/tools/`}>Tools</a>
+          <a href={`${base}docs/getting-started/`} class="hide-sm">Get started</a>
           <a href="https://mcp.mattoddie.dev/" class="hide-sm">All servers</a>
           <a class="gh" href={GITHUB} aria-label="unifi-mcp on GitHub">
             <svg viewBox="0 0 16 16" width="18" height="18" aria-hidden="true"><path fill="currentColor" d="M8 0C3.58 0 0 3.58 0 8a8 8 0 0 0 5.47 7.59c.4.07.55-.17.55-.38v-1.33c-2.23.48-2.7-1.07-2.7-1.07-.36-.92-.89-1.17-.89-1.17-.73-.5.06-.49.06-.49.8.06 1.23.83 1.23.83.72 1.22 1.87.87 2.33.66.07-.52.28-.87.5-1.07-1.78-.2-3.65-.89-3.65-3.95 0-.87.31-1.59.82-2.15-.08-.2-.36-1.02.08-2.12 0 0 .67-.21 2.2.82a7.6 7.6 0 0 1 4 0c1.53-1.04 2.2-.82 2.2-.82.44 1.1.16 1.92.08 2.12.51.56.82 1.27.82 2.15 0 3.07-1.87 3.75-3.65 3.95.29.25.54.73.54 1.48v2.2c0 .21.15.46.55.38A8 8 0 0 0 16 8c0-4.42-3.58-8-8-8Z"></path></svg>
@@ -316,7 +319,7 @@ const neighbourArcs = [28, 52, 76, 100, 124].map((r) => arc(1285, 724, r, 72));
               firewall in plain English, and let the assistant make changes when you allow it.
             </p>
             <div class="cta">
-              <a class="btn primary" href="/docs/getting-started/">Get started <span aria-hidden="true">→</span></a>
+              <a class="btn primary" href={`${base}docs/getting-started/`}>Get started <span aria-hidden="true">→</span></a>
               <a class="btn ghost" href={GITHUB}>Star on GitHub</a>
             </div>
             <div class="pulls" aria-label="Install">
@@ -378,7 +381,7 @@ const neighbourArcs = [28, 52, 76, 100, 124].map((r) => arc(1285, 724, r, 72));
         </div>
         <div class="trailer">
           <a class="trailer-play" href={`https://www.youtube.com/watch?v=${VIDEO.id}`} data-video={VIDEO.id} data-title={VIDEO.title}>
-            <img src="/trailer-poster.jpg" width="1280" height="720" alt="" loading="lazy" decoding="async" />
+            <img src={`${base}trailer-poster.jpg`} width="1280" height="720" alt="" loading="lazy" decoding="async" />
             <span class="trailer-btn" aria-hidden="true"><svg viewBox="0 0 24 24" width="30" height="30"><path fill="currentColor" d="M8 5.5v13a1 1 0 0 0 1.5.86l10.5-6.5a1 1 0 0 0 0-1.72L9.5 4.64A1 1 0 0 0 8 5.5Z" /></svg></span>
             <span class="trailer-label">Play the trailer <span>1:55</span></span>
           </a>
@@ -422,7 +425,7 @@ const neighbourArcs = [28, 52, 76, 100, 124].map((r) => arc(1285, 724, r, 72));
         <div class="toolsets">
           {
             toolsets.map((t) => (
-              <a class="toolset" href={`/docs/tools/#${t.name}`}>
+              <a class="toolset" href={`${base}docs/tools/#${t.name}`}>
                 <div class="ts-top">
                   <span class="ts-icon" aria-hidden="true">{toolsetIcons[t.name] ?? "🔧"}</span>
                   <code>{t.name}</code>
@@ -438,7 +441,7 @@ const neighbourArcs = [28, 52, 76, 100, 124].map((r) => arc(1285, 724, r, 72));
             ))
           }
         </div>
-        <p class="legend"><span class="r"></span>read <span class="w"></span>write <span class="d"></span>delete · <a href="/docs/tools/">Full tool reference →</a></p>
+        <p class="legend"><span class="r"></span>read <span class="w"></span>write <span class="d"></span>delete · <a href={`${base}docs/tools/`}>Full tool reference →</a></p>
       </section>
 
       <!-- Safety -->
@@ -458,7 +461,7 @@ const neighbourArcs = [28, 52, 76, 100, 124].map((r) => arc(1285, 724, r, 72));
               <li><strong>Secrets are redacted.</strong> Passphrases and keys never reach the model unless asked for.</li>
               <li><strong>Bearer-token auth</strong>, a Host allow-list, TLS certificate pinning and a non-root container.</li>
             </ul>
-            <a class="link" href="/docs/security/">Read the security model →</a>
+            <a class="link" href={`${base}docs/security/`}>Read the security model →</a>
           </div>
           <div class="levels" aria-label="Access levels">
             <div class="level on">
@@ -486,13 +489,13 @@ const neighbourArcs = [28, 52, 76, 100, 124].map((r) => arc(1285, 724, r, 72));
           <p class="kicker">Works with your controller</p>
           <h3>UniFi OS consoles and self-hosted controllers</h3>
           <ul class="chips">{controllers.map((c) => <li>{c}</li>)}</ul>
-          <p class="muted">API key or local account. UniFi OS is detected automatically. <a href="/docs/compatibility/">Compatibility →</a></p>
+          <p class="muted">API key or local account. UniFi OS is detected automatically. <a href={`${base}docs/compatibility/`}>Compatibility →</a></p>
         </div>
         <div>
           <p class="kicker">Works with your assistant</p>
           <h3>Streamable HTTP or stdio</h3>
           <ul class="chips">{clients.map((c) => <li>{c}</li>)}</ul>
-          <p class="muted">Run it once and share it, or let your client start it for each session, from <a href="/docs/deployment/#with-homebrew">Homebrew</a> or with <code>docker run -i</code>. On Claude Desktop, install the one-click bundle from the <a href={`${GITHUB}/releases/latest`}>latest release</a>. <a href="/docs/clients/">Client setup →</a></p>
+          <p class="muted">Run it once and share it, or let your client start it for each session, from <a href={`${base}docs/deployment/#with-homebrew`}>Homebrew</a> or with <code>docker run -i</code>. On Claude Desktop, install the one-click bundle from the <a href={`${GITHUB}/releases/latest`}>latest release</a>. <a href={`${base}docs/clients/`}>Client setup →</a></p>
         </div>
       </section>
 
@@ -523,7 +526,7 @@ const neighbourArcs = [28, 52, 76, 100, 124].map((r) => arc(1285, 724, r, 72));
                 <button class="copy" data-copy={composeSnippet} aria-label="Copy commands">Copy</button>
                 <pre><code>{composeSnippet}</code></pre>
               </div>
-              <p class="muted">Runs as a shared HTTP service. <a href="/docs/deployment/">Deployment →</a></p>
+              <p class="muted">Runs as a shared HTTP service. <a href={`${base}docs/deployment/`}>Deployment →</a></p>
             </div>
             <div class="only-brew">
               <h3>Install with Homebrew</h3>
@@ -531,7 +534,7 @@ const neighbourArcs = [28, 52, 76, 100, 124].map((r) => arc(1285, 724, r, 72));
                 <button class="copy" data-copy={brewSnippet} aria-label="Copy command">Copy</button>
                 <pre><code>{brewSnippet}</code></pre>
               </div>
-              <p class="muted">On macOS or Linux. A single binary with no dependencies, and <code>brew upgrade</code> picks up new releases. <a href="/docs/deployment/#with-homebrew">Homebrew →</a></p>
+              <p class="muted">On macOS or Linux. A single binary with no dependencies, and <code>brew upgrade</code> picks up new releases. <a href={`${base}docs/deployment/#with-homebrew`}>Homebrew →</a></p>
             </div>
           </li>
           <li>
@@ -548,7 +551,7 @@ const neighbourArcs = [28, 52, 76, 100, 124].map((r) => arc(1285, 724, r, 72));
                 <button class="copy" data-copy={brewConnectSnippet} aria-label="Copy command">Copy</button>
                 <pre><code>{brewConnectSnippet}</code></pre>
               </div>
-              <p class="muted">Your client starts it when needed. In Claude Desktop and other apps, use the full path from <code>which unifi-mcp</code>. <a href="/docs/clients/#without-docker">Client setup →</a></p>
+              <p class="muted">Your client starts it when needed. In Claude Desktop and other apps, use the full path from <code>which unifi-mcp</code>. <a href={`${base}docs/clients/#without-docker`}>Client setup →</a></p>
             </div>
             <p class="muted">Then ask: <em>“How's my network doing?”</em></p>
           </li>
@@ -561,7 +564,7 @@ const neighbourArcs = [28, 52, 76, 100, 124].map((r) => arc(1285, 724, r, 72));
         <h2>Ready to talk to your network?</h2>
         <p>Free, open source and MIT licensed. Contributions and compatibility reports are welcome.</p>
         <div class="cta center">
-          <a class="btn primary" href="/docs/getting-started/">Read the docs <span aria-hidden="true">→</span></a>
+          <a class="btn primary" href={`${base}docs/getting-started/`}>Read the docs <span aria-hidden="true">→</span></a>
           <a class="btn ghost" href={`${GITHUB}/blob/main/CONTRIBUTING.md`}>Contribute</a>
         </div>
       </section>
@@ -583,12 +586,12 @@ const neighbourArcs = [28, 52, 76, 100, 124].map((r) => arc(1285, 724, r, 72));
     <footer class="footer">
       <div class="wrap foot-inner">
         <div class="foot-links">
-          <a href="/docs/">Docs</a>
-          <a href="/docs/tools/">Tools</a>
+          <a href={`${base}docs/`}>Docs</a>
+          <a href={`${base}docs/tools/`}>Tools</a>
           <a href={GITHUB}>GitHub</a>
           <a href={`${GITHUB}/releases`}>Releases</a>
-          <a href="/docs/security-policy/">Security</a>
-          <a href="/docs/changelog/">Changelog</a>
+          <a href={`${base}docs/security-policy/`}>Security</a>
+          <a href={`${base}docs/changelog/`}>Changelog</a>
         </div>
         <p>
           MIT © Matt Oddie. unifi-mcp is an independent community project. It is not affiliated with or endorsed by Ubiquiti Inc. UniFi

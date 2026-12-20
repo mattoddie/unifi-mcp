@@ -7,7 +7,7 @@
     "url": "https://github.com/mattoddie/unifi-mcp",
     "source": "github"
   },
-  "websiteUrl": "https://unifi-mcp.mattoddie.dev",
+  "websiteUrl": "https://mcp.mattoddie.dev/unifi/",
   "version": "0.0.0-dev",
   "packages": [
     {

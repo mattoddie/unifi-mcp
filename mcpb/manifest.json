@@ -13,8 +13,8 @@
     "type": "git",
     "url": "https://github.com/mattoddie/unifi-mcp"
   },
-  "homepage": "https://unifi-mcp.mattoddie.dev",
-  "documentation": "https://unifi-mcp.mattoddie.dev/docs/clients/#claude-desktop",
+  "homepage": "https://mcp.mattoddie.dev/unifi/",
+  "documentation": "https://mcp.mattoddie.dev/unifi/docs/clients/#claude-desktop",
   "support": "https://github.com/mattoddie/unifi-mcp/issues",
   "icon": "icon.png",
   "server": {

@@ -6,6 +6,10 @@ For unifi-mcp, the "public API" is the set of tool names, their arguments and th
 
 ## [Unreleased]
 
+### Changed
+
+- The website and docs moved to [mcp.mattoddie.dev/unifi](https://mcp.mattoddie.dev/unifi/), next to the other MCP servers. The old address, unifi-mcp.mattoddie.dev, redirects there.
+
 ## [0.10.6] - 2026-12-19
 
 A patch release that makes the history tools work on Network 11, which moved history to a new statistics engine. No tool or argument names change. unifi-mcp still has 148 tools (60 read, 59 write and 29 delete) and 5 prompts.

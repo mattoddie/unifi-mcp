@@ -15,6 +15,7 @@
 import { copyFileSync, mkdirSync, readFileSync, readdirSync, rmSync, writeFileSync } from "node:fs";
 import { dirname, join, normalize, relative } from "node:path";
 import { fileURLToPath } from "node:url";
+import { BASE } from "../site.config.mjs";
 
 const site = dirname(dirname(fileURLToPath(import.meta.url)));
 const repo = dirname(site);
@@ -109,7 +110,7 @@ function rewriteLink(target, from) {
   const anchor = hash ? `#${hash}` : "";
   if (pages.has(resolved)) {
     const slug = pages.get(resolved);
-    return `/docs/${slug ? `${slug}/` : ""}${anchor}`;
+    return `${BASE}/docs/${slug ? `${slug}/` : ""}${anchor}`;
   }
   if (resolved.startsWith("..")) throw new Error(`${from}: link escapes the repo: ${target}`);
   const kind = resolved.includes(".") ? "blob" : "tree";

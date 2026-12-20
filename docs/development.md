@@ -232,4 +232,4 @@ Please test write tools on a lab site or a non-critical object, and take a backu
 
 ## The website
 
-The site at [unifi-mcp.mattoddie.dev](https://unifi-mcp.mattoddie.dev) lives in [`website/`](../website/README.md). It has a hand-built landing page plus these docs rendered with Astro Starlight. It is a separate Node project with its own `package.json`, so its dependencies never reach the server or the Docker image. The Markdown in `docs/` is the single source: edit it here and the site picks it up on the next build.
+The site at [mcp.mattoddie.dev/unifi](https://mcp.mattoddie.dev/unifi/) lives in [`website/`](../website/README.md). It has a hand-built landing page plus these docs rendered with Astro Starlight. It is a separate Node project with its own `package.json`, so its dependencies never reach the server or the Docker image. The Markdown in `docs/` is the single source: edit it here and the site picks it up on the next build.

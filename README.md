@@ -13,9 +13,9 @@ An open-source [Model Context Protocol](https://modelcontextprotocol.io) server 
 [![Container image](https://img.shields.io/badge/ghcr.io-mattoddie%2Funifi--mcp-2496ED?logo=docker&logoColor=white)](https://github.com/mattoddie/unifi-mcp/pkgs/container/unifi-mcp)
 [![License: MIT](https://img.shields.io/badge/license-MIT-green.svg)](LICENSE)
 
-**[unifi-mcp.mattoddie.dev](https://unifi-mcp.mattoddie.dev)**
+**[mcp.mattoddie.dev/unifi](https://mcp.mattoddie.dev/unifi/)**
 
-[Quick start](#quick-start) · [Documentation](https://unifi-mcp.mattoddie.dev/docs/) · [Tool reference](https://unifi-mcp.mattoddie.dev/docs/tools/) · [Contributing](CONTRIBUTING.md)
+[Quick start](#quick-start) · [Documentation](https://mcp.mattoddie.dev/unifi/docs/) · [Tool reference](https://mcp.mattoddie.dev/unifi/docs/tools/) · [Contributing](CONTRIBUTING.md)
 
 <a href="https://www.youtube.com/watch?v=9kTSK8mmHLQ"><img src="docs/assets/trailer.jpg" alt="Watch the unifi-mcp trailer on YouTube (1:55)" width="640"></a>
 
@@ -142,7 +142,7 @@ See the **[tool reference](docs/tools.md)** for every tool and argument. Ready-m
 
 ## Documentation
 
-The docs are also published at **[unifi-mcp.mattoddie.dev/docs](https://unifi-mcp.mattoddie.dev/docs/)**, with search.
+The docs are also published at **[mcp.mattoddie.dev/unifi/docs](https://mcp.mattoddie.dev/unifi/docs/)**, with search.
 
 | | |
 |---|---|
