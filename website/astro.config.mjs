@@ -2,12 +2,14 @@
 import starlight from "@astrojs/starlight";
 import { readFileSync } from "node:fs";
 import { defineConfig } from "astro/config";
+import { BASE, SITE } from "./site.config.mjs";
 
 const GITHUB = "https://github.com/mattoddie/unifi-mcp";
 const toolCount = (readFileSync(new URL("../docs/tools.md", import.meta.url), "utf8").match(/^### unifi_/gm) ?? []).length;
 
 export default defineConfig({
-  site: "https://unifi-mcp.mattoddie.dev",
+  site: SITE,
+  base: BASE,
   trailingSlash: "always",
   integrations: [
     starlight({
@@ -27,7 +29,7 @@ export default defineConfig({
           tag: "link",
           attrs: { rel: "stylesheet", href: "https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500&display=swap" },
         },
-        { tag: "meta", attrs: { property: "og:image", content: "https://unifi-mcp.mattoddie.dev/og.png" } },
+        { tag: "meta", attrs: { property: "og:image", content: `${SITE}${BASE}/og.png` } },
         { tag: "meta", attrs: { property: "og:image:width", content: "1200" } },
         { tag: "meta", attrs: { property: "og:image:height", content: "630" } },
         { tag: "meta", attrs: { property: "og:image:alt", content: "unifi-mcp documentation" } },
