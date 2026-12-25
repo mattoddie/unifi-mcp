@@ -10,6 +10,7 @@ Start with the logs: `docker compose logs unifi-mcp`. Configuration errors stop 
 - ["Endpoint not found"](#endpoint-not-found)
 - [Site errors](#site-errors)
 - [A change didn't take effect](#a-change-didnt-take-effect)
+- [A delete needs the user's confirmation](#a-delete-needs-the-users-confirmation)
 - [Tools are missing](#tools-are-missing)
 - [Slow or timing-out tools](#slow-or-timing-out-tools)
 - [Still stuck?](#still-stuck)
@@ -97,6 +98,12 @@ Tools need the site's **API name**, not its display name. Ask *"list my UniFi si
 - The tool returns as soon as the controller accepts a change. Devices then need a few seconds to provision, and clients may reconnect.
 - Some field names vary between Network versions. Ask the assistant to fetch the object with `raw: true`, compare it with what you expected, and set the right field via `extra`. See [Compatibility → fields that couldn't be verified](compatibility.md#fields-that-couldnt-be-verified).
 - If the controller rejected the change, the tool result contains the controller's message, such as `api.err.InvalidPayload`.
+
+## A delete needs the user's confirmation
+
+**`delete WiFi network needs the user's confirmation, and this client can't ask them. …`** (or another delete)
+
+Some deletes ask you first, but your MCP client doesn't support that (elicitation), or it connects over HTTP with an MCP protocol version before 2026-07-28. Tell the assistant you agree, and it can call again with `confirm: true`. See [Confirming what can't be undone](usage.md#confirming-what-cant-be-undone).
 
 ## Tools are missing
 

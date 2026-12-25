@@ -313,12 +313,13 @@ Move an adopted device from this site to another site on the same controller.
 
 🔴 delete · destructive
 
-Remove a device from the site. It is factory-reset when next reachable and must be re-adopted to be used again.
+Remove a device from the site. It is factory-reset when next reachable and must be re-adopted to be used again. Asks the user to confirm first (or needs confirm: true when the client can't ask).
 
 | Argument | Type | Required | Description |
 |---|---|---|---|
 | `site` | string |  | Site name/ID as used in the API (e.g. 'default'). Defaults to the configured site. See unifi_list_sites. |
 | `mac` | string | yes | MAC address, e.g. aa:bb:cc:dd:ee:ff |
+| `confirm` | boolean |  | Only for clients that can't ask the user themselves: must be true. Set it only once the user has agreed to this exact change |
 
 ### unifi_run_rf_scan
 
@@ -452,12 +453,13 @@ Disconnect a wireless client so it reconnects (useful to force a roam or re-auth
 
 🔴 delete · destructive
 
-Remove clients and their history (alias, note, fixed IP, statistics) from the controller.
+Remove clients and their history (alias, note, fixed IP, statistics) from the controller. Asks the user to confirm first (or needs confirm: true when the client can't ask).
 
 | Argument | Type | Required | Description |
 |---|---|---|---|
 | `site` | string |  | Site name/ID as used in the API (e.g. 'default'). Defaults to the configured site. See unifi_list_sites. |
 | `macs` | string[] | yes | MAC addresses to forget |
+| `confirm` | boolean |  | Only for clients that can't ask the user themselves: must be true. Set it only once the user has agreed to this exact change |
 
 ### unifi_update_client
 
@@ -661,12 +663,13 @@ Create a WiFi network/SSID (no id) or update one (id; only the fields passed cha
 
 🔴 delete · destructive
 
-Delete a WiFi network (SSID). Clients connected to it are disconnected.
+Delete a WiFi network (SSID). Clients connected to it are disconnected. Asks the user to confirm first (or needs confirm: true when the client can't ask).
 
 | Argument | Type | Required | Description |
 |---|---|---|---|
 | `site` | string |  | Site name/ID as used in the API (e.g. 'default'). Defaults to the configured site. See unifi_list_sites. |
 | `id` | string | yes | WLAN ID (the `id` field returned by the matching list tool) |
+| `confirm` | boolean |  | Only for clients that can't ask the user themselves: must be true. Set it only once the user has agreed to this exact change |
 
 ### unifi_get_wifi_qr
 
@@ -745,12 +748,13 @@ Create a LAN/VLAN network (no id) or update one (id; only the fields passed chan
 
 🔴 delete · destructive
 
-Delete a LAN/VLAN network (purpose corporate, guest or vlan-only). WAN networks cannot be deleted here. Clients on the network lose connectivity. Delete VPNs with unifi_delete_vpn.
+Delete a LAN/VLAN network (purpose corporate, guest or vlan-only). WAN networks cannot be deleted here. Clients on the network lose connectivity. Asks the user to confirm first (or needs confirm: true when the client can't ask). Delete VPNs with unifi_delete_vpn.
 
 | Argument | Type | Required | Description |
 |---|---|---|---|
 | `site` | string |  | Site name/ID as used in the API (e.g. 'default'). Defaults to the configured site. See unifi_list_sites. |
 | `id` | string | yes | Network ID (the `id` field returned by the matching list tool) |
+| `confirm` | boolean |  | Only for clients that can't ask the user themselves: must be true. Set it only once the user has agreed to this exact change |
 
 ### unifi_list_wans
 
@@ -1731,12 +1735,13 @@ Create (no id; kind required) or update (id; only fields passed change) a VPN se
 
 🔴 delete · destructive
 
-Delete a VPN server, VPN client or site-to-site VPN. Connected VPN users/tunnels drop.
+Delete a VPN server, VPN client or site-to-site VPN. Connected VPN users/tunnels drop. Asks the user to confirm first (or needs confirm: true when the client can't ask).
 
 | Argument | Type | Required | Description |
 |---|---|---|---|
 | `site` | string |  | Site name/ID as used in the API (e.g. 'default'). Defaults to the configured site. See unifi_list_sites. |
 | `id` | string | yes | VPN ID (the `id` field returned by the matching list tool) |
+| `confirm` | boolean |  | Only for clients that can't ask the user themselves: must be true. Set it only once the user has agreed to this exact change |
 
 ### unifi_list_radius_profiles
 
@@ -1772,12 +1777,13 @@ Create (no id) or update (id; only fields passed change) a RADIUS profile pointi
 
 🔴 delete · destructive
 
-Delete a RADIUS profile. The built-in default profile cannot be deleted.
+Delete a RADIUS profile. The built-in default profile cannot be deleted. Asks the user to confirm first (or needs confirm: true when the client can't ask).
 
 | Argument | Type | Required | Description |
 |---|---|---|---|
 | `site` | string |  | Site name/ID as used in the API (e.g. 'default'). Defaults to the configured site. See unifi_list_sites. |
 | `id` | string | yes | RADIUS profile ID (the `id` field returned by the matching list tool) |
+| `confirm` | boolean |  | Only for clients that can't ask the user themselves: must be true. Set it only once the user has agreed to this exact change |
 
 ### unifi_list_radius_accounts
 
@@ -1813,12 +1819,13 @@ Create (no id) or update (id) a user of the built-in RADIUS server. For per-user
 
 🔴 delete · destructive
 
-Delete a user of the built-in RADIUS server.
+Delete a user of the built-in RADIUS server. Asks the user to confirm first (or needs confirm: true when the client can't ask).
 
 | Argument | Type | Required | Description |
 |---|---|---|---|
 | `site` | string |  | Site name/ID as used in the API (e.g. 'default'). Defaults to the configured site. See unifi_list_sites. |
 | `id` | string | yes | RADIUS account ID (the `id` field returned by the matching list tool) |
+| `confirm` | boolean |  | Only for clients that can't ask the user themselves: must be true. Set it only once the user has agreed to this exact change |
 
 ## hotspot
 
@@ -1934,12 +1941,13 @@ Create a hotspot operator (no id; name and password required) or update one (id;
 
 🔴 delete · destructive
 
-Delete a hotspot operator account.
+Delete a hotspot operator account. Asks the user to confirm first (or needs confirm: true when the client can't ask).
 
 | Argument | Type | Required | Description |
 |---|---|---|---|
 | `site` | string |  | Site name/ID as used in the API (e.g. 'default'). Defaults to the configured site. See unifi_list_sites. |
 | `id` | string | yes | Hotspot operator ID (the `id` field returned by the matching list tool) |
+| `confirm` | boolean |  | Only for clients that can't ask the user themselves: must be true. Set it only once the user has agreed to this exact change |
 
 ### unifi_get_guest_portal_settings
 
@@ -2260,11 +2268,12 @@ Change a site's display name (description). The API name stays the same.
 
 🔴 delete · destructive
 
-Delete a site and all of its configuration. Devices on it must be removed or moved first. This cannot be undone.
+Delete a site and all of its configuration. Devices on it must be removed or moved first. This cannot be undone. Asks the user to confirm first (or needs confirm: true when the client can't ask).
 
 | Argument | Type | Required | Description |
 |---|---|---|---|
 | `site_name` | string | yes | API name of the site to delete (see unifi_list_sites `name`) |
+| `confirm` | boolean |  | Only for clients that can't ask the user themselves: must be true. Set it only once the user has agreed to this exact change |
 
 ### unifi_list_admins
 
@@ -2345,12 +2354,13 @@ Save a controller backup (.unf) in the server's backup directory (UNIFI_BACKUP_D
 
 🔴 delete · destructive
 
-Delete a stored backup file.
+Delete a stored backup file. Asks the user to confirm first (or needs confirm: true when the client can't ask).
 
 | Argument | Type | Required | Description |
 |---|---|---|---|
 | `site` | string |  | Site name/ID as used in the API (e.g. 'default'). Defaults to the configured site. See unifi_list_sites. |
 | `filename` | string | yes | Backup filename (see unifi_list_backups) |
+| `confirm` | boolean |  | Only for clients that can't ask the user themselves: must be true. Set it only once the user has agreed to this exact change |
 
 ### unifi_check_updates
 

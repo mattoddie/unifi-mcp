@@ -79,6 +79,9 @@ type Tools struct {
 	// AuditLog is where calls of tools that change things are logged
 	// (UNIFI_AUDIT_LOG): a file path, AuditLogStderr, or "" for no log.
 	AuditLog string
+	// StatelessHTTP is set for the http transport, which serves each request on its own:
+	// clients on older protocol versions can't be asked to confirm there.
+	StatelessHTTP bool
 	// RawAllowedPaths, when set (UNIFI_RAW_ALLOWED_PATHS), limits the raw
 	// API tool to paths equal to or under one of these prefixes.
 	RawAllowedPaths []string
@@ -304,6 +307,7 @@ func Load(env Env) (*Config, error) {
 		return nil, errors.New(ToolModeRemoved)
 	}
 	t.AuditLog = get("UNIFI_AUDIT_LOG")
+	t.StatelessHTTP = cfg.Transport == "http"
 	if err := check(); err != nil {
 		return nil, err
 	}

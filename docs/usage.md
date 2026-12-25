@@ -132,6 +132,30 @@ So *"turn off the guest WiFi"* becomes `unifi_save_wlan {id: "…", enabled: fal
 
 Deleting needs `UNIFI_ALLOW_DELETES=true` as well. This covers forgetting clients and revoking hotspot vouchers too. With it off, the delete tools don't exist, and the raw API tool refuses `DELETE` requests and requests that delete, forget, revoke, remove, reset, clear, purge or factory-reset something, and only sends classic `cmd/<manager>` commands that are known not to delete anything. You can still *disable* most objects with `enabled: false`, which is easy to undo.
 
+### Confirming what can't be undone
+
+Some deletes ask you before going ahead, because what they delete can't easily be set up again. Your MCP client shows the question:
+
+> Permanently delete the WiFi network "Guest" (id 64f0c2…) on site default? Its password and other settings are lost, and devices using it are disconnected. This can't be undone.
+
+| Asks first | What would be lost |
+|---|---|
+| `unifi_delete_site` | Everything set up on the site, and its history |
+| `unifi_forget_device` | The device's settings: it's factory-reset and must be adopted again |
+| `unifi_forget_clients` | Names, notes, fixed IPs and statistics |
+| `unifi_delete_backup` | The backup |
+| `unifi_delete_network` | Addressing, DHCP and other settings |
+| `unifi_delete_wlan` | The WiFi password and settings |
+| `unifi_delete_vpn` | Keys and passwords the other end relies on |
+| `unifi_delete_hotspot_operator` | The operator's password |
+| `unifi_delete_radius_profile`, `unifi_delete_radius_account` | Shared secrets and passwords |
+
+Tick the box and accept to go ahead. Declining or dismissing it changes nothing, and the model is told not to try again unless you ask. The answer only counts once, for that exact call and question: if the network is renamed before you answer, say, you're asked again. It expires after 10 minutes. [Dry runs](#previewing-changes-with-dry_run) never ask.
+
+This uses MCP *elicitation*. It works over stdio with clients that support elicitation, and over HTTP with clients on MCP protocol version 2026-07-28 or later. Older clients over HTTP can't be asked, because the server answers each HTTP request on its own. Over HTTP the answer must reach the same server process that asked, so run one instance. After a restart in between you're simply asked again, but behind a load balancer with several instances a yes may never count. Where the client can't ask, these tools need `confirm: true` instead, which the model should only pass once you've agreed.
+
+Nothing else asks. The other delete tools, such as those for firewall rules, port forwards, routes and DNS records, remove a few settings that are easy to put back. Two to watch: a revoked voucher's code can't be brought back (a new voucher has a new code), and deleting a port profile moves its switch ports to the default profile, so they need assigning again. Changes such as restarts and edits don't ask either, and nor does the raw API tool (`unifi_api_request`, in the opt-in `raw` toolset), so leave it off if you rely on confirmations.
+
 ### Actions
 
 Some tools act rather than edit configuration: `unifi_restart_device`, `unifi_locate_device`, `unifi_upgrade_device`, `unifi_power_cycle_port`, `unifi_reconnect_client`, `unifi_run_speedtest`, `unifi_create_backup` and others. They return once the controller accepts the command. The action itself, such as a reboot or an upgrade, finishes in the background.

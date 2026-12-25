@@ -6,6 +6,8 @@ import (
 	"strings"
 	"testing"
 
+	"github.com/modelcontextprotocol/go-sdk/mcp"
+
 	"github.com/mattoddie/unifi-mcp/internal/config"
 )
 
@@ -64,7 +66,7 @@ func TestBuildDropsSecretsArg(t *testing.T) {
 		if offered := strings.Contains(string(schema), "include_secrets"); offered != allow {
 			t.Errorf("allow=%v: schema offers include_secrets = %v", allow, offered)
 		}
-		if res := run(context.Background(), json.RawMessage(`{"include_secrets":true}`)); res.IsError {
+		if res := run(context.Background(), &mcp.CallToolRequest{Params: &mcp.CallToolParamsRaw{Arguments: json.RawMessage(`{"include_secrets":true}`)}}); res.IsError {
 			t.Fatalf("allow=%v: call failed: %+v", allow, res.Content)
 		}
 		if got != allow {

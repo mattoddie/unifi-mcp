@@ -179,6 +179,43 @@ func registerClients(c *Context) {
 		Description: "Remove clients and their history (alias, note, fixed IP, statistics) from the controller.",
 		Gate:        Delete,
 		Input:       props(siteArg(), P("macs", Array(Str()).Min(1).D("MAC addresses to forget"))),
+		Confirm: func(ctx context.Context, a Args) (string, error) {
+			list, err := macs(a.Arr("macs"))
+			if err != nil {
+				return "", err
+			}
+			s := c.site(a)
+			known, err := restList(ctx, client, s, "user")
+			if err != nil {
+				return "", err
+			}
+			// Every client is named, however many, because all of them are lost; what that
+			// means comes first, so a long list can't push it out of sight.
+			names := []any{}
+			seen := map[any]bool{}
+			for _, m := range list {
+				if seen[m] {
+					continue
+				}
+				seen[m] = true
+				u := ojson.Find(known, func(u any) bool { return ojson.StrictEq(ojson.Get(u, "mac"), m) })
+				name := stringOrEmpty(m)
+				if !ojson.Truthy(u) {
+					name += " (not known to the controller)"
+				} else if alias := ojson.Or(ojson.Get(u, "name"), ojson.Get(u, "hostname")); ojson.Truthy(alias) {
+					name = quoted(alias) + " (" + name + ")"
+				}
+				if ojson.Truthy(ojson.Get(u, "use_fixedip")) {
+					name += " with fixed IP " + stringOrEmpty(ojson.Get(u, "fixed_ip"))
+				}
+				names = append(names, name)
+			}
+			count := "1 client"
+			if len(names) != 1 {
+				count = fmt.Sprintf("%d clients", len(names))
+			}
+			return fmt.Sprintf("Forget %s on site %s for good, losing names, notes, fixed IPs, access point locks, blocks and statistics? This can't be undone. To forget: %s.", count, s, joinValues(names, ", ")), nil
+		},
 		Handler: func(ctx context.Context, a Args) (any, error) {
 			list, err := macs(a.Arr("macs"))
 			if err != nil {

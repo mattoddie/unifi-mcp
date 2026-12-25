@@ -77,6 +77,7 @@ The full guide is in [docs/development.md](docs/development.md#adding-a-tool). T
 
 - Put the tool in the right toolset file under `internal/tools/`, using `c.add()`.
 - Mark it correctly. `Gate: Write` for anything that changes state, `Gate: Delete` for deletes, and `Destructive: boolPtr(true)` for writes that disconnect clients, reboot devices or change configuration. **This gating is the project's main safety feature, so reviewers check it carefully.**
+- A delete that loses something hard to set up again also needs `Confirm`, which asks the user first. List any other delete tool in `noQuestion` in `confirm_tools_test.go`.
 - Follow the `save_*` convention for configuration objects: no `id` creates, and an `id` updates only the fields passed.
 - Return compact summaries, offer `raw: true`, and redact secrets. List tools use a `listing`, so they share `search`, `fields` and `limit` and return `{total, returned, items}`.
 - Write the description for an AI model: what the tool does, side effects, units and version requirements.

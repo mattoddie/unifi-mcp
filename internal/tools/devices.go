@@ -599,15 +599,38 @@ func registerDevices(c *Context) {
 			return ojson.New("moved", m, "target_site_id", siteID), nil
 		})
 
-	devCmd("unifi_forget_device", "Forget (remove) device",
-		"Remove a device from the site. It is factory-reset when next reachable and must be re-adopted to be used again.",
-		Delete, false, []Prop{macArg()},
-		func(ctx context.Context, a Args, m string) (any, error) {
+	c.add(Def{
+		Toolset: "devices", Name: "unifi_forget_device", Title: "Forget (remove) device",
+		Description: "Remove a device from the site. It is factory-reset when next reachable and must be re-adopted to be used again.",
+		Gate:        Delete,
+		Input:       props(siteArg(), macArg()),
+		Confirm: func(ctx context.Context, a Args) (string, error) {
+			s := c.site(a)
+			d, err := getDevice(ctx, client, s, a.Str("mac"))
+			if err != nil {
+				return "", err
+			}
+			details := stringOrEmpty(d.Get("mac"))
+			if model := d.Get("model"); ojson.Truthy(model) {
+				details = quoted(model) + ", " + details
+			}
+			return fmt.Sprintf("Forget the device %s (%s) on site %s? It is reset to factory settings: its name, ports, radios and other settings are lost, everything connected through it can go offline, and it must be adopted and set up again. This can't be undone.",
+				quoted(ojson.Or(d.Get("name"), d.Get("hostname"))), details, s), nil
+		},
+		Handler: func(ctx context.Context, a Args) (any, error) {
+			m, err := mac(a.Get("mac"))
+			if err != nil {
+				return nil, err
+			}
+			if _, err := getDevice(ctx, client, c.site(a), m); err != nil {
+				return nil, err
+			}
 			if _, err := client.Cmd(ctx, c.site(a), "sitemgr", "delete-device", ojson.New("mac", m)); err != nil {
 				return nil, err
 			}
 			return ojson.New("forgotten", m), nil
-		})
+		},
+	})
 
 	devCmd("unifi_run_rf_scan", "Run RF scan",
 		"Start an RF/spectrum scan on an access point. Its radios go offline for a few minutes while scanning, disconnecting clients. Fetch results with unifi_get_rf_scan.",

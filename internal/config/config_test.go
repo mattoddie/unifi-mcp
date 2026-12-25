@@ -467,3 +467,15 @@ func TestRawAllowedPaths(t *testing.T) {
 		t.Error("no prefixes, or /, allows everything")
 	}
 }
+
+func TestStatelessHTTPFollowsTransport(t *testing.T) {
+	for transport, want := range map[string]bool{"stdio": false, "http": true} {
+		cfg, err := load(t, base, "MCP_TRANSPORT", transport, "MCP_AUTH_TOKEN", "0123456789abcdef0123")
+		if err != nil {
+			t.Fatal(err)
+		}
+		if cfg.Tools.StatelessHTTP != want {
+			t.Errorf("%s: StatelessHTTP %v", transport, cfg.Tools.StatelessHTTP)
+		}
+	}
+}

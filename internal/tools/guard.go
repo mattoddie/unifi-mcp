@@ -39,6 +39,9 @@ type guardedCall struct {
 	args *Obj
 	// read is true when the arguments make this call a read (Def.Reads).
 	read bool
+	// confirmation is what happened to the call's question: "asked", "declined", "user" or
+	// "argument" (who agreed), or "" when there was none.
+	confirmation string
 }
 
 type guardKey struct{}
@@ -89,13 +92,13 @@ func (g *writeGuard) wrap(run runner) runner {
 	if g == nil {
 		return run
 	}
-	return func(ctx context.Context, raw json.RawMessage) *mcp.CallToolResult {
+	return func(ctx context.Context, req *mcp.CallToolRequest) *mcp.CallToolResult {
 		call := &unifi.Call{}
 		state := &guardedCall{}
 		ctx = unifi.WithCall(context.WithValue(ctx, guardKey{}, state), call)
-		res := run(ctx, raw)
+		res := run(ctx, req)
 		if g.c.audit != nil && !state.read {
-			g.c.audit.record(g.name, raw, state, call, res)
+			g.c.audit.record(g.name, req.Params.Arguments, state, call, res)
 		}
 		return res
 	}
@@ -153,8 +156,15 @@ func (l *auditLog) record(tool string, raw json.RawMessage, state *guardedCall, 
 			}
 		}
 		entry.Set("outcome", "error").Set("error", msg)
+	case state.confirmation == "asked":
+		entry.Set("outcome", "asked_user")
+	case state.confirmation == "declined":
+		entry.Set("outcome", "declined")
 	default:
 		entry.Set("outcome", "ok")
+	}
+	if by := state.confirmation; by == "user" || by == "argument" {
+		entry.Set("confirmed_by", by)
 	}
 	line, _ := ojson.Stringify(entry)
 	l.write(line + "\n")

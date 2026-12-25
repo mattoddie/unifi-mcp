@@ -45,6 +45,8 @@ type Context struct {
 	Registered *[]Info
 	// audit is the UNIFI_AUDIT_LOG writer, or nil.
 	audit *auditLog
+	// confirm signs the questions of tools that ask the user first (see confirm.go).
+	confirm *confirmState
 	// dpi caches the traffic identification names for unifi_get_dpi_stats.
 	dpi *dpiCatalog
 	// stats caches the Network 11 statistics engine lookups.
@@ -93,6 +95,11 @@ type Def struct {
 	// Reads, for a tool that changes things, reports whether these arguments
 	// only read (unifi_api_request with GET); such calls aren't audited.
 	Reads func(a Args) bool
+	// Confirm, for a tool that deletes something that can't easily be set up again, returns
+	// the question the user must agree to first. It runs again on the answer, and a yes only
+	// counts while the question is the same. It should refuse calls the handler would refuse,
+	// so the user isn't asked about a change that can't happen. Dry runs never ask.
+	Confirm func(ctx context.Context, a Args) (string, error)
 }
 
 // Hint is a sentence of a tool's description that names another tool.
@@ -174,6 +181,9 @@ func (c *Context) register(d Def) {
 	}
 	// Tools that change things get dry_run and the audit log here, around the runner.
 	var guard *writeGuard
+	if d.Confirm != nil {
+		d.Input = append(append([]Prop{}, d.Input...), confirmProp)
+	}
 	if !d.readOnly() {
 		guard = c.guardWrites(&d)
 	}
@@ -184,12 +194,12 @@ func (c *Context) register(d Def) {
 	}
 }
 
-// runner runs a tool with its raw JSON arguments, validating them first.
-type runner func(ctx context.Context, raw json.RawMessage) *mcp.CallToolResult
+// runner runs a tool call, validating its arguments first.
+type runner func(ctx context.Context, req *mcp.CallToolRequest) *mcp.CallToolResult
 
 func handler(run runner) mcp.ToolHandler {
 	return func(ctx context.Context, req *mcp.CallToolRequest) (*mcp.CallToolResult, error) {
-		return run(ctx, req.Params.Arguments), nil
+		return run(ctx, req), nil
 	}
 }
 
@@ -224,7 +234,8 @@ func (c *Context) build(d Def) (*mcp.Tool, runner, *ojson.Obj) {
 	raw, _ := ojson.Stringify(schema)
 	tool := &mcp.Tool{Name: d.Name, Title: d.Title, Description: c.describe(d), Annotations: ann, InputSchema: json.RawMessage(raw)}
 	input := Object(d.Input...)
-	run := func(ctx context.Context, raw json.RawMessage) *mcp.CallToolResult {
+	run := func(ctx context.Context, req *mcp.CallToolRequest) *mcp.CallToolResult {
+		raw := req.Params.Arguments
 		var args any = ojson.New()
 		if len(raw) > 0 && strings.TrimSpace(string(raw)) != "null" {
 			parsed, err := ojson.Parse(raw)
@@ -243,6 +254,11 @@ func (c *Context) build(d Def) (*mcp.Tool, runner, *ojson.Obj) {
 			return fail("MCP error -32602: Input validation error: Invalid arguments for tool " + d.Name + ": " + strings.Join(msgs, "\n"))
 		}
 		obj, _ := parsed.(*Obj)
+		if d.Confirm != nil && obj.Get("dry_run") != true {
+			if res := c.confirmStep(ctx, d, req, Args{obj}); res != nil {
+				return res
+			}
+		}
 		out, err := d.Handler(ctx, Args{obj})
 		if err != nil {
 			return fail("Error: " + err.Error())
@@ -255,6 +271,9 @@ func (c *Context) build(d Def) (*mcp.Tool, runner, *ojson.Obj) {
 // describe is the tool's description with the hints whose tools are registered.
 func (c *Context) describe(d Def) string {
 	desc := d.Description
+	if d.Confirm != nil {
+		desc += confirmDescription
+	}
 	for _, h := range d.Hints {
 		if c.willRegister[h.Tool] {
 			desc += " " + h.Text

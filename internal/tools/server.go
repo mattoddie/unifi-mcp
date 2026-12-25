@@ -23,6 +23,9 @@ func instructions(opts config.Tools) string {
 			"Write tools are enabled: confirm with the user before restarting devices, blocking clients or changing configuration. " +
 			"Every tool that changes something accepts dry_run: true, which reads the current state and returns the request it would send (with a field-level diff for updates) without changing anything. " +
 			"Preview big or risky changes with dry_run first and show the user the result before making them."
+		if opts.AllowDeletes {
+			s += " Tools that delete something that can't easily be set up again (a site, device, network, WiFi network, VPN, backup...) ask the user to confirm through the client; if the client can't ask, they need confirm: true, which you should only pass once the user has agreed to that exact change."
+		}
 	} else {
 		s += "The server is read-only; write tools are disabled (UNIFI_ALLOW_WRITES=false)."
 	}
@@ -33,7 +36,7 @@ func instructions(opts config.Tools) string {
 // registered, when non-nil, receives each registered tool in order.
 func NewServer(client *unifi.Client, opts config.Tools, registered *[]Info) *mcp.Server {
 	s := mcp.NewServer(&mcp.Implementation{Name: Name, Version: Version}, &mcp.ServerOptions{Instructions: instructions(opts)})
-	c := &Context{Server: s, Client: client, Tools: opts, Registered: registered, audit: newAuditLog(opts.AuditLog), dpi: &dpiCatalog{}, stats: newStatsEngine()}
+	c := &Context{Server: s, Client: client, Tools: opts, Registered: registered, audit: newAuditLog(opts.AuditLog), confirm: newConfirmState(), dpi: &dpiCatalog{}, stats: newStatsEngine()}
 	c.addAll()
 	c.registerAll()
 	registerPrompts(s)

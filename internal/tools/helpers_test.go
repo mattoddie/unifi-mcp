@@ -46,15 +46,29 @@ func startMock(t *testing.T, opts config.Tools) *testEnv {
 	return &testEnv{t: t, mock: m, client: client, mcp: connect(t, client, opts)}
 }
 
+// connect connects a client whose user says yes to every question.
 func connect(t *testing.T, client *unifi.Client, o config.Tools) *mcp.ClientSession {
 	t.Helper()
+	return connectAnswering(t, client, o, func(string) *mcp.ElicitResult { return accept(true) })
+}
+
+// connectAnswering connects a client that answers each question with answer's result (nil:
+// the client can't ask).
+func connectAnswering(t *testing.T, client *unifi.Client, o config.Tools, answer func(question string) *mcp.ElicitResult) *mcp.ClientSession {
+	t.Helper()
+	var opts *mcp.ClientOptions
+	if answer != nil {
+		opts = &mcp.ClientOptions{ElicitationHandler: func(_ context.Context, req *mcp.ElicitRequest) (*mcp.ElicitResult, error) {
+			return answer(req.Params.Message), nil
+		}}
+	}
 	server := NewServer(client, o, nil)
 	st, ct := mcp.NewInMemoryTransports()
 	ctx := context.Background()
 	if _, err := server.Connect(ctx, st, nil); err != nil {
 		t.Fatal(err)
 	}
-	session, err := mcp.NewClient(&mcp.Implementation{Name: "test", Version: "0"}, nil).Connect(ctx, ct, nil)
+	session, err := mcp.NewClient(&mcp.Implementation{Name: "test", Version: "0"}, opts).Connect(ctx, ct, nil)
 	if err != nil {
 		t.Fatal(err)
 	}

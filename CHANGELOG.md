@@ -6,8 +6,14 @@ For unifi-mcp, the "public API" is the set of tool names, their arguments and th
 
 ## [Unreleased]
 
+### Added
+
+- The audit log records `asked_user` for a call that asked you to confirm and `declined` when you said no, and `confirmed_by` (`user`, or `argument` for `confirm: true`) when a confirmed change went ahead.
+
 ### Changed
 
+- **Breaking:** deletes that can't easily be set up again now ask you to confirm through your MCP client (elicitation), saying what will be lost: `unifi_delete_site`, `unifi_forget_device`, `unifi_forget_clients`, `unifi_delete_backup`, `unifi_delete_network`, `unifi_delete_wlan`, `unifi_delete_vpn`, `unifi_delete_radius_profile`, `unifi_delete_radius_account` and `unifi_delete_hotspot_operator`. The answer counts once, only for that exact call, and expires after 10 minutes. It works over stdio, and over HTTP for clients on MCP protocol 2026-07-28 or later. Other clients must pass the new `confirm: true` argument, or the call is refused. Dry runs never ask.
+- `unifi_forget_device` and `unifi_delete_backup` check that the device or backup exists first, in dry runs too.
 - The website and docs moved to [mcp.mattoddie.dev/unifi](https://mcp.mattoddie.dev/unifi/), next to the other MCP servers. The old address, unifi-mcp.mattoddie.dev, redirects there.
 
 ## [0.10.6] - 2026-12-19

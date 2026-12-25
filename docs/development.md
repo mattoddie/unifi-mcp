@@ -55,6 +55,7 @@ internal/
 ├── httpserver/          # stateless Streamable HTTP, bearer auth, Host/Origin allow-list, /health
 └── tools/
     ├── tools.go         # the registration framework: Def, Gate, add(), Args
+    ├── confirm.go       # asking the user before a delete that can't easily be set up again: signed request state
     ├── guard.go         # dry_run and the audit log for tools that change things
     ├── schema.go        # input schemas (the JSON Schema clients see) and argument validation
     ├── args.go          # shared arguments: site, mac, id, extra, raw
@@ -118,6 +119,7 @@ The `Def` fields that control registration:
 | `Gate: Delete` | The tool deletes configuration. Only registered when deletes are enabled too. Marked destructive. |
 | `Destructive` | Marks a write tool as destructive (`destructiveHint`), so clients confirm before running it. Use it for anything that disconnects clients, reboots devices, changes configuration or grants access (admins, sites, guest authorization, vouchers, RADIUS accounts, unblocking). |
 | `Idempotent` | Overrides the idempotent hint (`idempotentHint`: repeating the call changes nothing more). It defaults to true for `unifi_set_*` and `unifi_update_*` write tools, which set fields to the given values, and false otherwise; set it for other tools that behave the same way, such as `unifi_reset_switch_port`. |
+| `Confirm` | Asks the user first. Returns the question, which names everything that would be lost, with names other people can choose in `quoted()`. It runs again on the answer, and a yes only counts while the question is the same, so leave out values that change by themselves. Refuse whatever the handler would refuse. The `confirm` argument, the description and the audit log fields are added for you (`confirm.go`). Every `Gate: Delete` tool either has it or is listed in `noQuestion` in `confirm_tools_test.go`. |
 | `ReadOnly` | Overrides the read-only hint. This is rarely needed. |
 | `Hints` | Description sentences that name another tool, added with `seeTool(tool, text)`. Each is appended to the description only when that tool is registered too, so a read tool never points at a write tool on a read-only server, or at a tool in a disabled toolset. Put every mention of a gated tool in a hint rather than in `Description`; `TestDescriptionsNameOnlyRegisteredTools` checks this. |
 
@@ -177,7 +179,7 @@ The list arguments appear on about 40 tools, so their descriptions are kept to o
 ## Tool design guidelines
 
 - **Fewer, broader tools beat many narrow ones.** One `save_wlan` with optional fields is easier for a model than `create_wlan`, `rename_wlan` and `set_wlan_password`.
-- **Never surprise.** Updates only change what was asked. Destructive actions are flagged. Deletes are behind their own switch.
+- **Never surprise.** Updates only change what was asked. Destructive actions are flagged. Deletes are behind their own switch, and those that lose something hard to set up again ask the user first.
 - **Errors should teach.** Throw messages that tell the model, or the user, how to fix the call: *"name is required when creating a bandwidth profile"*.
 - **Be honest about uncertainty.** UniFi's internal APIs aren't documented. If you aren't sure of a field name across versions, say so in the description and point to `extra`.
 
