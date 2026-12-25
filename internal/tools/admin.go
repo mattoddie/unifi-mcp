@@ -131,25 +131,39 @@ func registerAdmin(c *Context) {
 		},
 	})
 
+	deletableSite := func(ctx context.Context, name string) (any, error) {
+		res, err := client.Request(ctx, "GET", "/api/self/sites", nil)
+		if err != nil {
+			return nil, err
+		}
+		target := ojson.Find(arr(res), func(s any) bool {
+			return ojson.StrictEq(ojson.Get(s, "name"), name) || ojson.StrictEq(ojson.Get(s, "_id"), name)
+		})
+		if !ojson.Truthy(target) {
+			return nil, fmt.Errorf("No site named %s", name)
+		}
+		if ojson.StrictEq(ojson.Get(target, "name"), "default") {
+			return nil, errorf("The default site cannot be deleted")
+		}
+		return target, nil
+	}
 	c.add(Def{
 		Toolset: "admin", Name: "unifi_delete_site", Title: "Delete site",
 		Description: "Delete a site and all of its configuration. Devices on it must be removed or moved first. This cannot be undone.",
 		Gate:        Delete,
 		Input:       props(P("site_name", Str().D("API name of the site to delete (see unifi_list_sites `name`)"))),
+		Confirm: func(ctx context.Context, a Args) (string, error) {
+			target, err := deletableSite(ctx, a.Str("site_name"))
+			if err != nil {
+				return "", err
+			}
+			return fmt.Sprintf("Permanently delete the site %s (%s) and everything set up on it: its networks, WiFi, VPNs, firewall rules and other settings, and its clients and history? This can't be undone.",
+				quoted(ojson.Get(target, "desc")), stringOrEmpty(ojson.Get(target, "name"))), nil
+		},
 		Handler: func(ctx context.Context, a Args) (any, error) {
-			res, err := client.Request(ctx, "GET", "/api/self/sites", nil)
+			target, err := deletableSite(ctx, a.Str("site_name"))
 			if err != nil {
 				return nil, err
-			}
-			name := a.Str("site_name")
-			target := ojson.Find(arr(res), func(s any) bool {
-				return ojson.StrictEq(ojson.Get(s, "name"), name) || ojson.StrictEq(ojson.Get(s, "_id"), name)
-			})
-			if !ojson.Truthy(target) {
-				return nil, fmt.Errorf("No site named %s", name)
-			}
-			if ojson.StrictEq(ojson.Get(target, "name"), "default") {
-				return nil, errorf("The default site cannot be deleted")
 			}
 			// Issue the command from another site's context so we are not deleting the site we address.
 			from := client.DefaultSite()
@@ -309,6 +323,22 @@ func registerAdmin(c *Context) {
 		Description: "Delete a stored backup file.",
 		Gate:        Delete,
 		Input:       props(siteArg(), P("filename", Str().D("Backup filename (see unifi_list_backups)"))),
+		Confirm: func(ctx context.Context, a Args) (string, error) {
+			s := c.site(a)
+			res, err := client.CmdRead(ctx, s, "backup", "list-backups", nil)
+			if err != nil {
+				return "", err
+			}
+			b := ojson.Find(arr(res), func(b any) bool { return ojson.StrictEq(ojson.Get(b, "filename"), a.Get("filename")) })
+			if !ojson.Truthy(b) {
+				return "", fmt.Errorf("No backup named %s on site %s", a.Str("filename"), s)
+			}
+			made := ""
+			if t := stringOrEmpty(ojson.Coalesce(unifi.IsoTime(ojson.Get(b, "time")), ojson.Get(b, "datetime"))); t != "" {
+				made = " made at " + t
+			}
+			return fmt.Sprintf("Permanently delete the controller backup %s%s (site %s)? It can't be restored from afterwards. This can't be undone.", quoted(a.Get("filename")), made, s), nil
+		},
 		Handler: func(ctx context.Context, a Args) (any, error) {
 			if _, err := client.Cmd(ctx, c.site(a), "backup", "delete-backup", ojson.New("filename", a.Get("filename"))); err != nil {
 				return nil, err

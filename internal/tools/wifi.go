@@ -2,6 +2,7 @@ package tools
 
 import (
 	"context"
+	"fmt"
 	"regexp"
 	"strings"
 
@@ -254,6 +255,14 @@ func registerWifi(c *Context) {
 		Description: "Delete a WiFi network (SSID). Clients connected to it are disconnected.",
 		Gate:        Delete,
 		Input:       props(siteArg(), idArg("WLAN")),
+		Confirm: func(ctx context.Context, a Args) (string, error) {
+			s := c.site(a)
+			wlan, err := restGet(ctx, client, s, "wlanconf", a.Str("id"))
+			if err != nil {
+				return "", err
+			}
+			return fmt.Sprintf("Permanently delete the WiFi network %s (id %s) on site %s? Its password and other settings are lost, and devices using it are disconnected. This can't be undone.", quoted(wlan.Get("name")), a.Str("id"), s), nil
+		},
 		Handler: func(ctx context.Context, a Args) (any, error) {
 			s := c.site(a)
 			wlan, err := restGet(ctx, client, s, "wlanconf", a.Str("id"))

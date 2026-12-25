@@ -269,20 +269,35 @@ func registerVPN(c *Context) {
 		},
 	})
 
+	deletableVPN := func(ctx context.Context, s, id string) (*Obj, error) {
+		net, err := restGet(ctx, client, s, "networkconf", id)
+		if err != nil {
+			return nil, err
+		}
+		if !ojson.Includes(vpnPurposes, net.Get("purpose")) {
+			return nil, fmt.Errorf(`Network %s ("%s") is not a VPN; use unifi_delete_network`, id, ojson.String(net.Get("name")))
+		}
+		return net, nil
+	}
 	c.add(Def{
 		Toolset: "vpn", Name: "unifi_delete_vpn", Title: "Delete VPN",
 		Description: "Delete a VPN server, VPN client or site-to-site VPN. Connected VPN users/tunnels drop.",
 		Gate:        Delete,
 		Input:       props(siteArg(), idArg("VPN")),
+		Confirm: func(ctx context.Context, a Args) (string, error) {
+			s := c.site(a)
+			net, err := deletableVPN(ctx, s, a.Str("id"))
+			if err != nil {
+				return "", err
+			}
+			return fmt.Sprintf("Permanently delete the VPN %s (id %s, %s) on site %s? Its keys, passwords and other settings are lost, and everything connected through it drops. This can't be undone: a new VPN has new keys, so the other end needs setting up again.", quoted(net.Get("name")), a.Str("id"), vpnKind(net), s), nil
+		},
 		Handler: func(ctx context.Context, a Args) (any, error) {
 			s := c.site(a)
 			id := a.Str("id")
-			net, err := restGet(ctx, client, s, "networkconf", id)
+			net, err := deletableVPN(ctx, s, id)
 			if err != nil {
 				return nil, err
-			}
-			if !ojson.Includes(vpnPurposes, net.Get("purpose")) {
-				return nil, fmt.Errorf(`Network %s ("%s") is not a VPN; use unifi_delete_network`, id, ojson.String(net.Get("name")))
 			}
 			if err := restDelete(ctx, client, s, "networkconf", id); err != nil {
 				return nil, err
@@ -357,19 +372,34 @@ func registerVPN(c *Context) {
 		},
 	})
 
+	deletableRadiusProfile := func(ctx context.Context, s, id string) (*Obj, error) {
+		profile, err := restGet(ctx, client, s, "radiusprofile", id)
+		if err != nil {
+			return nil, err
+		}
+		if ojson.Truthy(profile.Get("attr_no_delete")) {
+			return nil, fmt.Errorf(`"%s" is the built-in RADIUS profile and cannot be deleted`, ojson.String(profile.Get("name")))
+		}
+		return profile, nil
+	}
 	c.add(Def{
 		Toolset: "vpn", Name: "unifi_delete_radius_profile", Title: "Delete RADIUS profile",
 		Description: "Delete a RADIUS profile. The built-in default profile cannot be deleted.",
 		Gate:        Delete,
 		Input:       props(siteArg(), idArg("RADIUS profile")),
+		Confirm: func(ctx context.Context, a Args) (string, error) {
+			s := c.site(a)
+			profile, err := deletableRadiusProfile(ctx, s, a.Str("id"))
+			if err != nil {
+				return "", err
+			}
+			return fmt.Sprintf("Permanently delete the RADIUS profile %s (id %s) on site %s? Its servers and their shared secrets are lost, and WiFi, switch ports and VPNs that use it can stop letting people in. This can't be undone.", quoted(profile.Get("name")), a.Str("id"), s), nil
+		},
 		Handler: func(ctx context.Context, a Args) (any, error) {
 			s := c.site(a)
-			profile, err := restGet(ctx, client, s, "radiusprofile", a.Str("id"))
+			profile, err := deletableRadiusProfile(ctx, s, a.Str("id"))
 			if err != nil {
 				return nil, err
-			}
-			if ojson.Truthy(profile.Get("attr_no_delete")) {
-				return nil, fmt.Errorf(`"%s" is the built-in RADIUS profile and cannot be deleted`, ojson.String(profile.Get("name")))
 			}
 			if err := restDelete(ctx, client, s, "radiusprofile", a.Str("id")); err != nil {
 				return nil, err
@@ -437,6 +467,14 @@ func registerVPN(c *Context) {
 		Description: "Delete a user of the built-in RADIUS server.",
 		Gate:        Delete,
 		Input:       props(siteArg(), idArg("RADIUS account")),
+		Confirm: func(ctx context.Context, a Args) (string, error) {
+			s := c.site(a)
+			account, err := restGet(ctx, client, s, "account", a.Str("id"))
+			if err != nil {
+				return "", err
+			}
+			return fmt.Sprintf("Permanently delete the RADIUS account %s (id %s) on site %s? Its password is lost, and whoever uses it can no longer sign in to the VPN or WiFi. This can't be undone.", quoted(account.Get("name")), a.Str("id"), s), nil
+		},
 		Handler: func(ctx context.Context, a Args) (any, error) {
 			s := c.site(a)
 			account, err := restGet(ctx, client, s, "account", a.Str("id"))

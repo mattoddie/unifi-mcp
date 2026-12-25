@@ -117,7 +117,7 @@ UNIFI_TOOLSETS=overview,devices,clients,wifi,monitoring   # optional: expose few
 UNIFI_AUDIT_LOG=stderr       # optional: log every change (or a file path; see docs/configuration.md)
 ```
 
-Ask for a dry run to preview a change first: *"Dry run: disable the guest WiFi. What would change?"* Read [Security](docs/security.md) before turning on writes for a production network.
+Ask for a dry run to preview a change first: *"Dry run: disable the guest WiFi. What would change?"* Deletes that can't easily be set up again [ask you first](docs/usage.md#confirming-what-cant-be-undone) through your MCP client. Read [Security](docs/security.md) before turning on writes for a production network.
 
 ## What it can do
 

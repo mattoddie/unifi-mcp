@@ -67,7 +67,8 @@ Each line is one call of a write or delete tool, or of `unifi_api_request` with 
 | `arguments` | The arguments, with passwords, keys and other secrets `[redacted]`. |
 | `requests` | The requests that change state that were actually sent: method, path and HTTP status (`null` if no response arrived). Reads aren't listed, and nothing from the responses is logged. |
 | `previewed` | For a dry run, the request that was previewed and not sent. |
-| `outcome` | `ok` or `error`. |
+| `outcome` | `ok`, `error`, `asked_user` when the tool [asked you to confirm](usage.md#confirming-what-cant-be-undone) (your answer gets its own entry), or `declined` when you said no. |
+| `confirmed_by` | For a call that needed your confirmation, who agreed to it: `user` when you said yes through the client, or `argument` when the model passed `confirm: true` because the client can't ask. |
 | `error` | The error message, when `outcome` is `error`. |
 
 The server checks at startup that it can write to the file, and refuses to start if the directory doesn't exist or isn't writable. A write that fails later doesn't stop the tool call: the server logs one warning to standard error and carries on.

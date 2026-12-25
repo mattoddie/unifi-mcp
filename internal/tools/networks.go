@@ -289,23 +289,45 @@ func registerNetworks(c *Context) {
 		},
 	})
 
+	deletableLAN := func(ctx context.Context, site, id string) (*Obj, error) {
+		net, err := restGet(ctx, client, site, "networkconf", id)
+		if err != nil {
+			return nil, err
+		}
+		if ojson.Truthy(net.Get("attr_no_delete")) {
+			return nil, fmt.Errorf(`Network "%s" is a built-in network and cannot be deleted`, ojson.String(net.Get("name")))
+		}
+		if !ojson.Includes(lanPurposes, net.Get("purpose")) {
+			return nil, fmt.Errorf(`Network "%s" has purpose "%s"; only LAN/VLAN networks can be deleted with this tool`, ojson.String(net.Get("name")), ojson.String(net.Get("purpose")))
+		}
+		return net, nil
+	}
 	c.add(Def{
 		Toolset: "networks", Name: "unifi_delete_network", Title: "Delete LAN or VLAN",
 		Description: "Delete a LAN/VLAN network (purpose corporate, guest or vlan-only). WAN networks cannot be deleted here. Clients on the network lose connectivity.",
 		Hints:       []Hint{seeTool("unifi_delete_vpn", "Delete VPNs with unifi_delete_vpn.")},
 		Gate:        Delete,
 		Input:       props(siteArg(), idArg("Network")),
+		Confirm: func(ctx context.Context, a Args) (string, error) {
+			s := c.site(a)
+			net, err := deletableLAN(ctx, s, a.Str("id"))
+			if err != nil {
+				return "", err
+			}
+			details := ""
+			if vlan := net.Get("vlan"); ojson.Truthy(vlan) {
+				details += ", VLAN " + ojson.String(vlan)
+			}
+			if subnet := net.Get("ip_subnet"); ojson.Truthy(subnet) {
+				details += ", " + ojson.String(subnet)
+			}
+			return fmt.Sprintf("Permanently delete the network %s (id %s%s) on site %s? Its addressing, DHCP and other settings are lost, and devices on it lose their connection. This can't be undone.", quoted(net.Get("name")), a.Str("id"), details, s), nil
+		},
 		Handler: func(ctx context.Context, a Args) (any, error) {
 			s := c.site(a)
-			net, err := restGet(ctx, client, s, "networkconf", a.Str("id"))
+			net, err := deletableLAN(ctx, s, a.Str("id"))
 			if err != nil {
 				return nil, err
-			}
-			if ojson.Truthy(net.Get("attr_no_delete")) {
-				return nil, fmt.Errorf(`Network "%s" is a built-in network and cannot be deleted`, ojson.String(net.Get("name")))
-			}
-			if !ojson.Includes(lanPurposes, net.Get("purpose")) {
-				return nil, fmt.Errorf(`Network "%s" has purpose "%s"; only LAN/VLAN networks can be deleted with this tool`, ojson.String(net.Get("name")), ojson.String(net.Get("purpose")))
 			}
 			if err := restDelete(ctx, client, s, "networkconf", a.Str("id")); err != nil {
 				return nil, err
