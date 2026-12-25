@@ -612,7 +612,7 @@ func registerDevices(c *Context) {
 			}
 			details := stringOrEmpty(d.Get("mac"))
 			if model := d.Get("model"); ojson.Truthy(model) {
-				details = stringOrEmpty(model) + ", " + details
+				details = quoted(model) + ", " + details
 			}
 			return fmt.Sprintf("Forget the device %s (%s) on site %s? It is reset to factory settings: its name, ports, radios and other settings are lost, everything connected through it can go offline, and it must be adopted and set up again. This can't be undone.",
 				quoted(ojson.Or(d.Get("name"), d.Get("hostname"))), details, s), nil
@@ -620,6 +620,9 @@ func registerDevices(c *Context) {
 		Handler: func(ctx context.Context, a Args) (any, error) {
 			m, err := mac(a.Get("mac"))
 			if err != nil {
+				return nil, err
+			}
+			if _, err := getDevice(ctx, client, c.site(a), m); err != nil {
 				return nil, err
 			}
 			if _, err := client.Cmd(ctx, c.site(a), "sitemgr", "delete-device", ojson.New("mac", m)); err != nil {

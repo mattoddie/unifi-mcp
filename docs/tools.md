@@ -1941,12 +1941,13 @@ Create a hotspot operator (no id; name and password required) or update one (id;
 
 🔴 delete · destructive
 
-Delete a hotspot operator account.
+Delete a hotspot operator account. Asks the user to confirm first (or needs confirm: true when the client can't ask).
 
 | Argument | Type | Required | Description |
 |---|---|---|---|
 | `site` | string |  | Site name/ID as used in the API (e.g. 'default'). Defaults to the configured site. See unifi_list_sites. |
 | `id` | string | yes | Hotspot operator ID (the `id` field returned by the matching list tool) |
+| `confirm` | boolean |  | Only for clients that can't ask the user themselves: must be true. Set it only once the user has agreed to this exact change |
 
 ### unifi_get_guest_portal_settings
 

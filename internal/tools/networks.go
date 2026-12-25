@@ -315,7 +315,7 @@ func registerNetworks(c *Context) {
 				return "", err
 			}
 			details := ""
-			if vlan := net.Get("vlan"); ojson.Truthy(vlan) {
+			if vlan := net.Get("vlan"); ojson.Truthy(vlan) && net.Get("vlan_enabled") != false {
 				details += ", VLAN " + ojson.String(vlan)
 			}
 			if subnet := net.Get("ip_subnet"); ojson.Truthy(subnet) {

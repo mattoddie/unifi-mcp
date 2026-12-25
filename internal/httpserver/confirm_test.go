@@ -69,6 +69,9 @@ func TestConfirmOverHTTP(t *testing.T) {
 			if err != nil {
 				t.Fatal(err)
 			}
+			if tc.isError && !strings.Contains(res.Content[0].(*mcp.TextContent).Text, "this client can't ask them") {
+				t.Errorf("refused with %s", res.Content[0].(*mcp.TextContent).Text)
+			}
 			if deleted := len(mock.Store("rest/wlanconf")) == 0; asked != tc.asked || res.IsError != tc.isError || deleted != tc.deleted {
 				t.Fatalf("asked %d, error %v, deleted %v; want %d, %v, %v", asked, res.IsError, deleted, tc.asked, tc.isError, tc.deleted)
 			}

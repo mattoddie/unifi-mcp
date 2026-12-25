@@ -2,6 +2,7 @@ package tools
 
 import (
 	"context"
+	"fmt"
 
 	"github.com/mattoddie/unifi-mcp/internal/ojson"
 	"github.com/mattoddie/unifi-mcp/internal/unifi"
@@ -213,7 +214,15 @@ func registerHotspot(c *Context) {
 		Description: "Delete a hotspot operator account.",
 		Gate:        Delete,
 		Input:       props(siteArg(), idArg("Hotspot operator")),
-		Handler:     deleteHandler(c, "hotspotop", false),
+		Confirm: func(ctx context.Context, a Args) (string, error) {
+			s := c.site(a)
+			op, err := restGet(ctx, client, s, "hotspotop", a.Str("id"))
+			if err != nil {
+				return "", err
+			}
+			return fmt.Sprintf("Permanently delete the hotspot operator %s (id %s) on site %s? Its password is lost, and whoever uses it can no longer sign in to the hotspot manager. This can't be undone.", quoted(op.Get("name")), a.Str("id"), s), nil
+		},
+		Handler: deleteHandler(c, "hotspotop", false),
 	})
 
 	// ---------------------------------------------------------------- guest portal

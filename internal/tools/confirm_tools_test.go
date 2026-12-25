@@ -12,8 +12,8 @@ import (
 )
 
 // noQuestion lists the delete tools that don't ask on purpose: what they delete is a few
-// settings that are easy to put back (or, for a voucher, an admin or a hotspot operator, to
-// create again).
+// settings that are easy to put back, or a voucher or an admin that can be issued or invited
+// again.
 var noQuestion = map[string]bool{
 	"unifi_delete_acl_rule":          true,
 	"unifi_delete_ap_group":          true,
@@ -24,7 +24,6 @@ var noQuestion = map[string]bool{
 	"unifi_delete_firewall_policy":   true,
 	"unifi_delete_firewall_rule":     true,
 	"unifi_delete_firewall_zone":     true,
-	"unifi_delete_hotspot_operator":  true,
 	"unifi_delete_nat_rule":          true,
 	"unifi_delete_oon_policy":        true,
 	"unifi_delete_port_forward":      true,
@@ -39,10 +38,12 @@ var noQuestion = map[string]bool{
 
 var toolQuestions = []struct{ tool, args, question string }{
 	{"unifi_delete_site", `{"site_name":"branch"}`, `Permanently delete the site "Branch office" (branch) and everything set up on it: its networks, WiFi, VPNs, firewall rules and other settings, and its clients and history? This can't be undone.`},
-	{"unifi_forget_device", `{"mac":"AA-BB-CC-00-00-02"}`, `Forget the device "Lounge AP" (aa:bb:cc:00:00:02) on site default? It is reset to factory settings: its name, ports, radios and other settings are lost, everything connected through it can go offline, and it must be adopted and set up again. This can't be undone.`},
-	{"unifi_forget_clients", `{"macs":["11-22-33-44-55-66","11:22:33:44:55:77","11:22:33:44:55:88"]}`, `Forget these clients on site default: "NAS" (11:22:33:44:55:66) with fixed IP 192.0.2.5, "phone\nx" (11:22:33:44:55:77), 11:22:33:44:55:88? Their names, notes, fixed IPs, blocks and statistics are lost for good. This can't be undone.`},
+	{"unifi_forget_device", `{"mac":"AA-BB-CC-00-00-02"}`, `Forget the device "Lounge AP" ("U7PRO", aa:bb:cc:00:00:02) on site default? It is reset to factory settings: its name, ports, radios and other settings are lost, everything connected through it can go offline, and it must be adopted and set up again. This can't be undone.`},
+	{"unifi_forget_clients", `{"macs":["11-22-33-44-55-66","11:22:33:44:55:66","11:22:33:44:55:77","11:22:33:44:55:88"]}`, `Forget 3 clients on site default for good, losing names, notes, fixed IPs, access point locks, blocks and statistics? This can't be undone. To forget: "NAS" (11:22:33:44:55:66) with fixed IP 192.0.2.5, "phone\nx" (11:22:33:44:55:77), 11:22:33:44:55:88 (not known to the controller).`},
 	{"unifi_delete_backup", `{"filename":"autobackup_9.0.unf"}`, `Permanently delete the controller backup "autobackup_9.0.unf" made at 2023-11-14T22:13:20.000Z (site default)? It can't be restored from afterwards. This can't be undone.`},
 	{"unifi_delete_network", `{"id":"net-iot"}`, `Permanently delete the network "IoT" (id net-iot, VLAN 20, 192.0.2.1/24) on site default? Its addressing, DHCP and other settings are lost, and devices on it lose their connection. This can't be undone.`},
+	{"unifi_delete_network", `{"id":"net-flat"}`, `Permanently delete the network "Flat" (id net-flat) on site default? Its addressing, DHCP and other settings are lost, and devices on it lose their connection. This can't be undone.`},
+	{"unifi_delete_hotspot_operator", `{"id":"op1"}`, `Permanently delete the hotspot operator "Front desk" (id op1) on site default? Its password is lost, and whoever uses it can no longer sign in to the hotspot manager. This can't be undone.`},
 	{"unifi_delete_wlan", `{"id":"w1"}`, `Permanently delete the WiFi network "Home" (id w1) on site default? Its password and other settings are lost, and devices using it are disconnected. This can't be undone.`},
 	{"unifi_delete_vpn", `{"id":"net-wg"}`, `Permanently delete the VPN "Road" (id net-wg, wireguard-server) on site default? Its keys, passwords and other settings are lost, and everything connected through it drops. This can't be undone: a new VPN has new keys, so the other end needs setting up again.`},
 	{"unifi_delete_radius_profile", `{"id":"rp1"}`, `Permanently delete the RADIUS profile "NPS" (id rp1) on site default? Its servers and their shared secrets are lost, and WiFi, switch ports and VPNs that use it can stop letting people in. This can't be undone.`},
@@ -64,9 +65,10 @@ func confirmEnv(t *testing.T) *testEnv {
 	env := newSwitchEnv(t).testEnv
 	env.mock.
 		Seed("rest", "user", `[{"_id":"u1","mac":"11:22:33:44:55:66","name":"NAS","hostname":"nas","use_fixedip":true,"fixed_ip":"192.0.2.5"},{"_id":"u2","mac":"11:22:33:44:55:77","hostname":"phone\nx"}]`).
-		Seed("rest", "networkconf", `[{"_id":"net-iot","name":"IoT","purpose":"corporate","vlan":20,"ip_subnet":"192.0.2.1/24"},{"_id":"net-wg","name":"Road","purpose":"remote-user-vpn","vpn_type":"wireguard-server"}]`).
+		Seed("rest", "networkconf", `[{"_id":"net-iot","name":"IoT","purpose":"corporate","vlan":20,"ip_subnet":"192.0.2.1/24"},{"_id":"net-flat","name":"Flat","purpose":"corporate","vlan":30,"vlan_enabled":false},{"_id":"net-wg","name":"Road","purpose":"remote-user-vpn","vpn_type":"wireguard-server"}]`).
 		Seed("rest", "wlanconf", `[{"_id":"w1","name":"Home","x_passphrase":"hunter22"}]`).
 		Seed("rest", "radiusprofile", `[{"_id":"rp1","name":"NPS"}]`).
+		Seed("rest", "hotspotop", `[{"_id":"op1","name":"Front desk","x_password":"pw"}]`).
 		Seed("rest", "account", `[{"_id":"acc1","name":"sam","x_password":"pw"}]`).
 		On("POST", `^/api/s/default/cmd/backup$`, func(body any, _ []string, _ url.Values) (int, any) {
 			if ojson.Get(body, "cmd") == "list-backups" {
@@ -188,5 +190,20 @@ func TestAsksAgainWhenWlanChanges(t *testing.T) {
 	callWith(t, s, "unifi_delete_wlan", `{"id":"w1"}`)
 	if len(asked) != 2 || !strings.Contains(asked[1], `"Office"`) || len(env.mock.Store("rest/wlanconf")) != 1 {
 		t.Fatalf("asked %q, %d WLANs left", asked, len(env.mock.Store("rest/wlanconf")))
+	}
+}
+
+// A dry run refuses what the real call would.
+func TestDryRunRefusesUnknownTargets(t *testing.T) {
+	env := confirmEnv(t)
+	contains(t, "backup", env.callErr("unifi_delete_backup", `{"filename":"nope.unf","dry_run":true}`), "No backup named nope.unf")
+	env.callErr("unifi_forget_device", `{"mac":"aa:bb:cc:00:00:09","dry_run":true}`)
+}
+
+func TestInstructionsExplainConfirming(t *testing.T) {
+	for _, deletes := range []bool{false, true} {
+		if got := strings.Contains(instructions(toolOptions(true, deletes)), "confirm: true"); got != deletes {
+			t.Errorf("deletes %v: instructions explain confirm: %v", deletes, got)
+		}
 	}
 }

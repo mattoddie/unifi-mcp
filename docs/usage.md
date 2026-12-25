@@ -147,13 +147,14 @@ Some deletes ask you before going ahead, because what they delete can't easily b
 | `unifi_delete_network` | Addressing, DHCP and other settings |
 | `unifi_delete_wlan` | The WiFi password and settings |
 | `unifi_delete_vpn` | Keys and passwords the other end relies on |
+| `unifi_delete_hotspot_operator` | The operator's password |
 | `unifi_delete_radius_profile`, `unifi_delete_radius_account` | Shared secrets and passwords |
 
 Tick the box and accept to go ahead. Declining or dismissing it changes nothing, and the model is told not to try again unless you ask. The answer only counts once, for that exact call and question: if the network is renamed before you answer, say, you're asked again. It expires after 10 minutes. [Dry runs](#previewing-changes-with-dry_run) never ask.
 
-This uses MCP *elicitation*. It works over stdio with clients that support elicitation, and over HTTP with clients on MCP protocol version 2026-07-28 or later. Older clients over HTTP can't be asked, because the server answers each HTTP request on its own. Over HTTP the answer must reach the same server process that asked, so run one instance: after a restart in between, or behind a load balancer with several, you're simply asked again. Where the client can't ask, these tools need `confirm: true` instead, which the model should only pass once you've agreed.
+This uses MCP *elicitation*. It works over stdio with clients that support elicitation, and over HTTP with clients on MCP protocol version 2026-07-28 or later. Older clients over HTTP can't be asked, because the server answers each HTTP request on its own. Over HTTP the answer must reach the same server process that asked, so run one instance. After a restart in between you're simply asked again, but behind a load balancer with several instances a yes may never count. Where the client can't ask, these tools need `confirm: true` instead, which the model should only pass once you've agreed.
 
-Nothing else asks. The other delete tools, such as those for firewall rules, port forwards, routes and DNS records, remove a few settings that are easy to put back. Changes such as restarts and edits don't ask either, and nor does the raw API tool (`unifi_api_request`, in the opt-in `raw` toolset), so leave it off if you rely on confirmations.
+Nothing else asks. The other delete tools, such as those for firewall rules, port forwards, routes and DNS records, remove a few settings that are easy to put back. Two to watch: a revoked voucher's code can't be brought back (a new voucher has a new code), and deleting a port profile moves its switch ports to the default profile, so they need assigning again. Changes such as restarts and edits don't ask either, and nor does the raw API tool (`unifi_api_request`, in the opt-in `raw` toolset), so leave it off if you rely on confirmations.
 
 ### Actions
 

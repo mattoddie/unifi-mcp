@@ -318,6 +318,17 @@ func registerAdmin(c *Context) {
 		},
 	})
 
+	storedBackup := func(ctx context.Context, site, filename string) (any, error) {
+		res, err := client.CmdRead(ctx, site, "backup", "list-backups", nil)
+		if err != nil {
+			return nil, err
+		}
+		b := ojson.Find(arr(res), func(b any) bool { return ojson.StrictEq(ojson.Get(b, "filename"), filename) })
+		if !ojson.Truthy(b) {
+			return nil, fmt.Errorf("No backup named %s on site %s", filename, site)
+		}
+		return b, nil
+	}
 	c.add(Def{
 		Toolset: "admin", Name: "unifi_delete_backup", Title: "Delete backup",
 		Description: "Delete a stored backup file.",
@@ -325,13 +336,9 @@ func registerAdmin(c *Context) {
 		Input:       props(siteArg(), P("filename", Str().D("Backup filename (see unifi_list_backups)"))),
 		Confirm: func(ctx context.Context, a Args) (string, error) {
 			s := c.site(a)
-			res, err := client.CmdRead(ctx, s, "backup", "list-backups", nil)
+			b, err := storedBackup(ctx, s, a.Str("filename"))
 			if err != nil {
 				return "", err
-			}
-			b := ojson.Find(arr(res), func(b any) bool { return ojson.StrictEq(ojson.Get(b, "filename"), a.Get("filename")) })
-			if !ojson.Truthy(b) {
-				return "", fmt.Errorf("No backup named %s on site %s", a.Str("filename"), s)
 			}
 			made := ""
 			if t := stringOrEmpty(ojson.Coalesce(unifi.IsoTime(ojson.Get(b, "time")), ojson.Get(b, "datetime"))); t != "" {
@@ -340,6 +347,9 @@ func registerAdmin(c *Context) {
 			return fmt.Sprintf("Permanently delete the controller backup %s%s (site %s)? It can't be restored from afterwards. This can't be undone.", quoted(a.Get("filename")), made, s), nil
 		},
 		Handler: func(ctx context.Context, a Args) (any, error) {
+			if _, err := storedBackup(ctx, c.site(a), a.Str("filename")); err != nil {
+				return nil, err
+			}
 			if _, err := client.Cmd(ctx, c.site(a), "backup", "delete-backup", ojson.New("filename", a.Get("filename"))); err != nil {
 				return nil, err
 			}

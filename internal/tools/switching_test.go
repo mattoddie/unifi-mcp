@@ -15,7 +15,7 @@ const (
 		{"port_idx":2,"name":"Port 2","up":false,"enable":true,"poe_mode":"auto","portconf_id":"pc-all"},
 		{"port_idx":3,"name":"Port 3","up":true,"enable":true,"speed":100}],
 		"port_overrides":[{"port_idx":2,"name":"Printer","portconf_id":"pc-iot"}]}`
-	apJSON = `{"_id":"d2","mac":"aa:bb:cc:00:00:02","name":"Lounge AP","type":"uap","radio_table":[
+	apJSON = `{"_id":"d2","mac":"aa:bb:cc:00:00:02","name":"Lounge AP","model":"U7PRO","type":"uap","radio_table":[
 		{"radio":"ng","channel":6,"ht":20,"tx_power_mode":"auto"},
 		{"radio":"na","channel":"auto","ht":80,"tx_power_mode":"auto","min_rssi_enabled":false}]}`
 	plugJSON = `{"_id":"d3","mac":"aa:bb:cc:00:00:03","name":"Modem plug","type":"usp","outlet_table":[{"index":1,"name":"Outlet 1","relay_state":true,"cycle_enabled":false}],"outlet_overrides":[]}`

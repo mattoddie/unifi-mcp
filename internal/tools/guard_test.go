@@ -19,11 +19,12 @@ import (
 	"github.com/mattoddie/unifi-mcp/internal/unifi/unifitest"
 )
 
-// forbidChanges fails the test the moment anything but a GET reaches the controller.
+// forbidChanges fails the test the moment anything but a GET (or the POST that lists backups,
+// which only reads) reaches the controller.
 func forbidChanges(t *testing.T, m *unifitest.Mock) {
 	t.Helper()
 	m.Observe(func(r unifitest.Request) {
-		if r.Method != "GET" {
+		if r.Method != "GET" && ojson.Get(r.Body, "cmd") != "list-backups" {
 			t.Errorf("a dry run sent %s %s", r.Method, r.Path)
 		}
 	})

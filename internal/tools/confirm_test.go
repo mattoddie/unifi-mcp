@@ -5,8 +5,10 @@ import (
 	"encoding/json"
 	"os"
 	"path/filepath"
+	"strconv"
 	"strings"
 	"sync"
+	"sync/atomic"
 	"testing"
 	"time"
 
@@ -19,6 +21,8 @@ import (
 // confirmFixture is an MCP session with one confirmed test tool, "test_change".
 type confirmFixture struct {
 	session *mcp.ClientSession
+	confirm *confirmState
+	context *Context
 	mu      sync.Mutex
 	ran     int      // times the tool's handler ran
 	asked   []string // elicitation messages the client was shown
@@ -45,7 +49,7 @@ func newConfirmFixtureVersion(t *testing.T, version string, answer *mcp.ElicitRe
 		c.audit = newAuditLog(auditLog[0])
 	}
 	c.add(Def{Toolset: "test", Name: "test_change", Title: "Change record", Gate: Write,
-		Input: props(P("id", Int().D("Record ID"))),
+		Input: props(P("id", Int().D("Record ID")), P("note", Str().Opt().D("Not in the question"))),
 		Confirm: func(_ context.Context, a Args) (string, error) {
 			f.mu.Lock()
 			defer f.mu.Unlock()
@@ -85,7 +89,7 @@ func newConfirmFixtureVersion(t *testing.T, version string, answer *mcp.ElicitRe
 		t.Fatal(err)
 	}
 	t.Cleanup(func() { session.Close() })
-	f.session = session
+	f.session, f.confirm, f.context = session, c.confirm, c
 	return f
 }
 
@@ -420,5 +424,72 @@ func TestConfirmUnaskedAnswerIsAsked(t *testing.T) {
 		if len(f.asked) != 1 || f.ran != 0 {
 			t.Fatalf("state %q: asked %d times, ran %d", state, len(f.asked), f.ran)
 		}
+	}
+}
+
+// A yes covers the arguments and the tool it was given for, even what the question doesn't mention.
+func TestConfirmAnswerBoundToCall(t *testing.T) {
+	agreed := canonicalArgs(Args{js(`{"id":7,"note":"agreed"}`).(*Obj)})
+	for _, tc := range []struct {
+		name, tool, note string
+		ran              int
+	}{
+		{"same call", "test_change", "agreed", 1},
+		{"other arguments", "test_change", "changed", 0},
+		{"another tool's answer", "test_other", "agreed", 0},
+	} {
+		f := newConfirmFixture(t, &mcp.ElicitResult{Action: "decline"})
+		_, err := f.session.CallTool(context.Background(), &mcp.CallToolParams{Name: "test_change", Arguments: map[string]any{"id": 7, "note": tc.note},
+			InputResponses: mcp.InputResponseMap{confirmKey: accept(true)}, RequestState: f.confirm.sign(tc.tool, agreed, digest("Change record 7?"), time.Now())})
+		if err != nil {
+			t.Fatal(err)
+		}
+		if f.ran != tc.ran || len(f.asked) != 1-tc.ran {
+			t.Errorf("%s: ran %d, asked %d times", tc.name, f.ran, len(f.asked))
+		}
+	}
+}
+
+// An older client over stateless HTTP isn't asked, even if it says it can be.
+func TestConfirmUsesStatelessSetting(t *testing.T) {
+	f := newConfirmFixtureVersion(t, "2025-11-25", accept(true))
+	f.context.StatelessHTTP = true
+	res, _ := f.call(t, map[string]any{"id": 7})
+	if !res.IsError || len(f.asked) != 0 || f.ran != 0 {
+		t.Fatalf("asked %q, ran %d: %s", f.asked, f.ran, f.text(res))
+	}
+}
+
+// One answer sent many times at once acts once.
+func TestConfirmStateSingleUseConcurrently(t *testing.T) {
+	s := newConfirmState()
+	now := time.Now()
+	for i := range 1000 { // other answers, so that the calls overlap
+		s.used[strconv.Itoa(i)] = now.Add(time.Hour).Unix()
+	}
+	for range 50 {
+		state := s.sign("t", nil, nil, now)
+		var redeemed atomic.Int32
+		start := make(chan struct{})
+		var wg sync.WaitGroup
+		for range 100 {
+			wg.Go(func() {
+				<-start
+				if s.redeem(state, "t", nil, nil, now) {
+					redeemed.Add(1)
+				}
+			})
+		}
+		close(start)
+		wg.Wait()
+		if n := redeemed.Load(); n != 1 {
+			t.Fatalf("redeemed %d times", n)
+		}
+	}
+}
+
+func TestQuotedCutsLongNames(t *testing.T) {
+	if got, want := quoted(strings.Repeat("é", 101)), `"`+strings.Repeat("é", 100)+`…"`; got != want {
+		t.Errorf("quoted = %s", got)
 	}
 }

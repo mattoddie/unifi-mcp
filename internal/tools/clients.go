@@ -189,19 +189,32 @@ func registerClients(c *Context) {
 			if err != nil {
 				return "", err
 			}
-			// Every client is named, however many: all of them are lost.
-			names := make([]any, len(list))
-			for i, m := range list {
-				names[i] = m
+			// Every client is named, however many, because all of them are lost; what that
+			// means comes first, so a long list can't push it out of sight.
+			names := []any{}
+			seen := map[any]bool{}
+			for _, m := range list {
+				if seen[m] {
+					continue
+				}
+				seen[m] = true
 				u := ojson.Find(known, func(u any) bool { return ojson.StrictEq(ojson.Get(u, "mac"), m) })
-				if name := ojson.Or(ojson.Get(u, "name"), ojson.Get(u, "hostname")); ojson.Truthy(name) {
-					names[i] = quoted(name) + " (" + stringOrEmpty(m) + ")"
+				name := stringOrEmpty(m)
+				if !ojson.Truthy(u) {
+					name += " (not known to the controller)"
+				} else if alias := ojson.Or(ojson.Get(u, "name"), ojson.Get(u, "hostname")); ojson.Truthy(alias) {
+					name = quoted(alias) + " (" + name + ")"
 				}
 				if ojson.Truthy(ojson.Get(u, "use_fixedip")) {
-					names[i] = stringOrEmpty(names[i]) + " with fixed IP " + stringOrEmpty(ojson.Get(u, "fixed_ip"))
+					name += " with fixed IP " + stringOrEmpty(ojson.Get(u, "fixed_ip"))
 				}
+				names = append(names, name)
 			}
-			return fmt.Sprintf("Forget these clients on site %s: %s? Their names, notes, fixed IPs, blocks and statistics are lost for good. This can't be undone.", s, joinValues(names, ", ")), nil
+			count := "1 client"
+			if len(names) != 1 {
+				count = fmt.Sprintf("%d clients", len(names))
+			}
+			return fmt.Sprintf("Forget %s on site %s for good, losing names, notes, fixed IPs, access point locks, blocks and statistics? This can't be undone. To forget: %s.", count, s, joinValues(names, ", ")), nil
 		},
 		Handler: func(ctx context.Context, a Args) (any, error) {
 			list, err := macs(a.Arr("macs"))
