@@ -6,6 +6,10 @@ For unifi-mcp, the "public API" is the set of tool names, their arguments and th
 
 ## [Unreleased]
 
+## [0.11.0] - 2026-12-26
+
+This release hides more secrets, stops traffic rules from reaching everyone by accident, and asks you to confirm deletes that are hard to undo. It has **breaking changes**: see Changed below. unifi-mcp still has 148 tools (60 read, 59 write and 29 delete) and 5 prompts.
+
 ### Added
 
 - The audit log records `asked_user` for a call that asked you to confirm and `declined` when you said no, and `confirmed_by` (`user`, or `argument` for `confirm: true`) when a confirmed change went ahead.
@@ -368,7 +372,8 @@ This release fixes alarms and DPI statistics on Network 10.6 and later, and rena
 - Multi-arch Docker image (`linux/amd64`, `linux/arm64`) published to GHCR on each release, with SBOM and provenance attestation.
 - Documentation, including a tool reference generated from the code.
 
-[Unreleased]: https://github.com/mattoddie/unifi-mcp/compare/v0.10.6...HEAD
+[Unreleased]: https://github.com/mattoddie/unifi-mcp/compare/v0.11.0...HEAD
+[0.11.0]: https://github.com/mattoddie/unifi-mcp/compare/v0.10.6...v0.11.0
 [0.10.6]: https://github.com/mattoddie/unifi-mcp/compare/v0.10.5...v0.10.6
 [0.10.5]: https://github.com/mattoddie/unifi-mcp/compare/v0.10.4...v0.10.5
 [0.10.4]: https://github.com/mattoddie/unifi-mcp/compare/v0.10.3...v0.10.4
