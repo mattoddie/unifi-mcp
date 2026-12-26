@@ -99,6 +99,10 @@ Tools need the site's **API name**, not its display name. Ask *"list my UniFi si
 - Some field names vary between Network versions. Ask the assistant to fetch the object with `raw: true`, compare it with what you expected, and set the right field via `extra`. See [Compatibility → fields that couldn't be verified](compatibility.md#fields-that-couldnt-be-verified).
 - If the controller rejected the change, the tool result contains the controller's message, such as `api.err.InvalidPayload`.
 
+## "The change may have been made all the same"
+
+The change was sent, but no usable answer came back: the request timed out, the connection dropped, or a proxy gave up waiting (such as 502, 503, 504 or 524). The controller may have made the change anyway. Look at the current state before trying again, so nothing is created twice. If it's a timeout, raise `UNIFI_TIMEOUT_MS`.
+
 ## A delete needs the user's confirmation
 
 **`delete WiFi network needs the user's confirmation, and this client can't ask them. …`** (or another delete)

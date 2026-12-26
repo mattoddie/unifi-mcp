@@ -65,6 +65,9 @@ func (c *Context) guardWrites(d *Def) *writeGuard {
 		if dryRun {
 			call.SetDryRun()
 		}
+		if g, ok := ctx.Value(guardKey{}).(*guardedCall); (!ok || !g.read) && unifi.HasRedacted(a.o) {
+			return nil, errorf("The arguments contain [redacted], which stands for a secret that was hidden from you. Saving it would replace the real value: leave that field out to keep it, or ask the user for the value.")
+		}
 		out, err := handler(ctx, a)
 		if !dryRun {
 			return out, err
@@ -133,6 +136,9 @@ func (l *auditLog) record(tool string, raw json.RawMessage, state *guardedCall, 
 			args = parsed
 		}
 	}
+	if tool == rawTool {
+		args = rawAuditArgs(args)
+	}
 	requests := []any{}
 	for _, r := range call.Sent() {
 		requests = append(requests, ojson.New("method", r.Method, "path", r.Path, "status", ojson.If(r.Status != 0, float64(r.Status), nil)))
@@ -155,7 +161,7 @@ func (l *auditLog) record(tool string, raw json.RawMessage, state *guardedCall, 
 				msg = strings.TrimPrefix(t.Text, "Error: ")
 			}
 		}
-		entry.Set("outcome", "error").Set("error", msg)
+		entry.Set("outcome", "error").Set("error", unifi.RedactSecrets(msg))
 	case state.confirmation == "asked":
 		entry.Set("outcome", "asked_user")
 	case state.confirmation == "declined":

@@ -70,9 +70,10 @@ func resolveSiteID(ctx context.Context, client *unifi.Client, ref string) (any, 
 		return nil, err
 	}
 	sites := arr(res)
-	match := ojson.Find(sites, func(s any) bool {
-		return ojson.StrictEq(ojson.Get(s, "name"), ref) || ojson.StrictEq(ojson.Get(s, "desc"), ref)
-	})
+	match, err := findSite(sites, ref, []string{"name", "_id"}, "desc")
+	if err != nil {
+		return nil, err
+	}
 	if ojson.IsUndefined(match) {
 		names := make([]string, len(sites))
 		for i, s := range sites {

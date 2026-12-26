@@ -24,7 +24,7 @@ The server checks the configuration at startup. If something is wrong, it exits 
 | `UNIFI_TLS_FINGERPRINT` | | SHA-256 fingerprint of the controller's certificate, as `AA:BB:…` or plain hex. Connections to any other certificate are refused, even with verification off. Comma-separate several to allow for a certificate change. See [Security: TLS to the controller](security.md#about-tls-to-the-controller). |
 | `UNIFI_CA_FILE` | | PEM file with the CA certificate(s) that signed the controller's certificate, for a private CA. Turns verification on. The certificate's name must match `UNIFI_URL`, unless `UNIFI_TLS_FINGERPRINT` is also set. |
 | `UNIFI_CONTROLLER_TYPE` | `auto` | `auto`, `unifi-os` or `legacy`. With `auto`, the server detects the type on first use. Set it explicitly if detection fails, for example behind an unusual reverse proxy. |
-| `UNIFI_TIMEOUT_MS` | `30000` | Timeout for each controller request, in milliseconds (at most 24 hours). |
+| `UNIFI_TIMEOUT_MS` | `30000` | Timeout for each controller request, in milliseconds, digits only (at most 24 hours). |
 
 Boolean variables accept `true`/`false`, `1`/`0`, `yes`/`no` and `on`/`off`.
 
@@ -64,7 +64,7 @@ Each line is one call of a write or delete tool, or of `unifi_api_request` with 
 | `time` | When the call finished, in UTC (RFC 3339). |
 | `tool` | The tool name, such as `unifi_save_wlan`. |
 | `dry_run` | Whether the call was a [dry run](usage.md#previewing-changes-with-dry_run). |
-| `arguments` | The arguments, with passwords, keys and other secrets `[redacted]`. |
+| `arguments` | The arguments, with passwords, keys, credentials in URLs and other secrets `[redacted]`. The parts of a raw API request body that have no field name, such as a list of IDs, are hidden too. |
 | `requests` | The requests that change state that were actually sent: method, path and HTTP status (`null` if no response arrived). Reads aren't listed, and nothing from the responses is logged. |
 | `previewed` | For a dry run, the request that was previewed and not sent. |
 | `outcome` | `ok`, `error`, `asked_user` when the tool [asked you to confirm](usage.md#confirming-what-cant-be-undone) (your answer gets its own entry), or `declined` when you said no. |
@@ -141,7 +141,7 @@ If both `NAME` and `NAME_FILE` are set, the file wins.
 
 ## Keeping the tool list small
 
-Most MCP clients send every tool's name, description and argument schema to the model with each request. With the default toolsets (all except `raw`) that's about 47 KB for the 58 read-only tools, 149 KB for 116 tools with writes on, and 174 KB for 145 tools with deletes on too. That uses up context you'd rather spend on your conversation and the controller's data, and some clients warn about or cap the number of tools.
+Most MCP clients send every tool's name, description and argument schema to the model with each request. With the default toolsets (all except `raw`) that's about 61 KB for the 58 read-only tools, 167 KB for 116 tools with writes on, and 194 KB for 145 tools with deletes on too. That uses up context you'd rather spend on your conversation and the controller's data, and some clients warn about or cap the number of tools.
 
 `UNIFI_TOOLSETS` is the way to keep the list small. Enable only the toolsets you need: the model sees fewer tools, picks the right one more easily, and can't reach the rest at all.
 
@@ -174,16 +174,16 @@ The sizes are the `tools/list` result the client receives, measured by starting 
 
 | Goal | `UNIFI_TOOLSETS` | Read-only | With writes |
 |---|---|---:|---:|
-| Monitoring only | `overview,devices,clients,monitoring` | 23 tools, 21 KB | 42 tools, 42 KB |
-| WiFi admin | `overview,devices,clients,wifi,monitoring` | 24 tools, 21 KB | 44 tools, 46 KB |
-| Switch ports and PoE | `overview,devices,clients,switching` | 13 tools, 10 KB | 34 tools, 38 KB |
-| Firewall and security work | `overview,networks,firewall,routing,security` | 25 tools, 19 KB | 46 tools, 69 KB |
-| Guest network and vouchers | `overview,clients,hotspot,wifi` | 10 tools, 7 KB | 20 tools, 22 KB |
-| VPN and RADIUS | `overview,networks,vpn` | 11 tools, 7 KB | 19 tools, 24 KB |
-| Controller admin and backups | `overview,admin,monitoring` | 19 tools, 17 KB | 26 tools, 24 KB |
-| Everything except `raw` (default) | `all` | 58 tools, 47 KB | 116 tools, 149 KB |
+| Monitoring only | `overview,devices,clients,monitoring` | 23 tools, 26 KB | 42 tools, 48 KB |
+| WiFi admin | `overview,devices,clients,wifi,monitoring` | 24 tools, 27 KB | 44 tools, 53 KB |
+| Switch ports and PoE | `overview,devices,clients,switching` | 13 tools, 12 KB | 34 tools, 41 KB |
+| Firewall and security work | `overview,networks,firewall,routing,security` | 25 tools, 25 KB | 46 tools, 77 KB |
+| Guest network and vouchers | `overview,clients,hotspot,wifi` | 10 tools, 9 KB | 20 tools, 24 KB |
+| VPN and RADIUS | `overview,networks,vpn` | 11 tools, 9 KB | 19 tools, 26 KB |
+| Controller admin and backups | `overview,admin,monitoring` | 19 tools, 22 KB | 26 tools, 29 KB |
+| Everything except `raw` (default) | `all` | 58 tools, 61 KB | 116 tools, 167 KB |
 
-Turning on deletes as well adds the delete tools: the firewall set grows to 62 tools and 83 KB, and `all` to 145 tools and 174 KB. Adding `raw` adds one tool (about 1 KB), and `UNIFI_BACKUP_DIR` adds `unifi_download_backup` when writes are on.
+Turning on deletes as well adds the delete tools: the firewall set grows to 62 tools and 91 KB, and `all` to 145 tools and 194 KB. Adding `raw` adds one tool (1 to 2 KB), and `UNIFI_BACKUP_DIR` adds `unifi_download_backup` when writes are on.
 
 ## Example configurations
 

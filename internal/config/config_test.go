@@ -118,9 +118,18 @@ func TestValidation(t *testing.T) {
 			t.Errorf("%s=%s: %v", c.k, c.v, err)
 		}
 	}
-	// parseInt semantics: leading digits count.
-	if mustLoad(t, base, "UNIFI_TIMEOUT_MS", "5000ms").Unifi.TimeoutMs != 5000 {
-		t.Error("parseInt-style timeout")
+	// Only digits: "30s" isn't 30 ms, nor "30,000" 30.
+	for _, v := range []string{"30s", "30,000", "1e4", "5000ms", "+5", "0x10", "1.5", "0"} {
+		want := ` must be a positive integer, got "` + v + `"`
+		if _, err := load(t, base, "UNIFI_TIMEOUT_MS", v); err == nil || err.Error() != "UNIFI_TIMEOUT_MS"+want {
+			t.Errorf("UNIFI_TIMEOUT_MS=%s: %v", v, err)
+		}
+		if _, err := load(t, base, "MCP_HTTP_PORT", v); err == nil || err.Error() != "MCP_HTTP_PORT"+want {
+			t.Errorf("MCP_HTTP_PORT=%s: %v", v, err)
+		}
+	}
+	if mustLoad(t, base, "UNIFI_TIMEOUT_MS", "5000").Unifi.TimeoutMs != 5000 {
+		t.Error("plain timeout")
 	}
 	cfg := mustLoad(t, map[string]string{"UNIFI_URL": "http://x", "UNIFI_USERNAME": "u", "UNIFI_PASSWORD": "p", "UNIFI_CONTROLLER_TYPE": "legacy", "UNIFI_SITE": "branch"})
 	if cfg.Unifi.ControllerType != "legacy" || cfg.Unifi.Site != "branch" {

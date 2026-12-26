@@ -3,6 +3,7 @@ package tools
 import (
 	"context"
 	"fmt"
+	"slices"
 	"sort"
 	"strings"
 
@@ -25,16 +26,30 @@ func saveIDArg(what string) Prop {
 
 // ---------------------------------------------------------------- shared helpers (also used by routing)
 
-// targetDevices builds traffic rule/route target_devices from convenience args; Undefined when neither list is given.
-func targetDevices(a Args) (any, error) {
+// targetDevices builds traffic rule/route target_devices from convenience args; Undefined when
+// neither list is given. current is the rule being updated (nil on create): when only one of the
+// two lists is given, its targets of the other kind are kept.
+func targetDevices(a Args, current *Obj) (any, error) {
 	if a.Truthy("all_clients") {
 		return []any{ojson.New("type", "ALL_CLIENTS")}, nil
 	}
 	clientMacs, networkIDs := a.Arr("client_macs"), a.Arr("network_ids")
 	if clientMacs == nil && networkIDs == nil {
+		if a.Has("all_clients") && !setsTargets(a, U) && appliesToAll(current) {
+			return nil, errorf("all_clients is false, but no targets are named: give the clients or networks in client_macs or network_ids")
+		}
 		return U, nil
 	}
+	if len(clientMacs) == 0 && len(networkIDs) == 0 {
+		return nil, errorf("client_macs/network_ids is empty: name the clients or networks it should apply to, or pass all_clients: true to apply it to everyone")
+	}
+	kept := func(kind string) []any {
+		return ojson.Filter(arr(current.Get("target_devices")), func(t any) bool { return ojson.StrictEq(ojson.Get(t, "type"), kind) })
+	}
 	targets := []any{}
+	if clientMacs == nil {
+		targets = append(targets, kept("CLIENT")...)
+	}
 	for _, m := range clientMacs {
 		n, err := mac(m)
 		if err != nil {
@@ -42,20 +57,53 @@ func targetDevices(a Args) (any, error) {
 		}
 		targets = append(targets, ojson.New("type", "CLIENT", "client_mac", n))
 	}
+	if networkIDs == nil {
+		targets = append(targets, kept("NETWORK")...)
+	}
 	for _, n := range networkIDs {
 		targets = append(targets, ojson.New("type", "NETWORK", "network_id", n))
 	}
-	if len(targets) == 0 {
-		return []any{ojson.New("type", "ALL_CLIENTS")}, nil
-	}
 	return targets, nil
+}
+
+// appliesToAll reports whether a traffic rule or route reaches every client. No targets counts:
+// there is no telling how the controller reads that. So does nil, a rule that is being created.
+func appliesToAll(rule any) bool {
+	targets := arr(ojson.Get(rule, "target_devices"))
+	return len(targets) == 0 || slices.ContainsFunc(targets, func(t any) bool { return ojson.StrictEq(ojson.Get(t, "type"), "ALL_CLIENTS") })
+}
+
+// checkTargets refuses to save a traffic rule or route whose new targets name nobody.
+func checkTargets(rule *Obj) error {
+	targets := arr(rule.Get("target_devices"))
+	if len(targets) == 0 {
+		return errorf("target_devices is empty: name the clients or networks, or pass all_clients: true to apply it to everyone")
+	}
+	for _, t := range targets {
+		o, ok := ojson.AsObj(t)
+		if !ok {
+			return errorf("each entry of target_devices must be an object, such as {type: 'CLIENT', client_mac: '...'}")
+		}
+		for kind, field := range map[string]string{"CLIENT": "client_mac", "NETWORK": "network_id"} {
+			if v, _ := o.Get(field).(string); ojson.StrictEq(o.Get("type"), kind) && strings.TrimSpace(v) == "" {
+				return fmt.Errorf("a %s target has no %s: name the clients or networks, or pass all_clients: true to apply it to everyone", kind, field)
+			}
+		}
+	}
+	return nil
+}
+
+// setsTargets reports whether a call gives a traffic rule or route new targets.
+func setsTargets(a Args, targets any) bool {
+	extra, ok := ojson.AsObj(a.Get("extra"))
+	return !ojson.IsUndefined(targets) || (ok && extra.Has("target_devices"))
 }
 
 func targetArgs() []Prop {
 	return []Prop{
 		P("all_clients", Bool().Opt().D("Apply to all clients (default on create when no clients/networks are given)")),
-		P("client_macs", Array(Str()).Opt().D("Apply to these client MAC addresses")),
-		P("network_ids", Array(Str()).Opt().D("Apply to all clients on these network IDs (see unifi_list_networks)")),
+		P("client_macs", Array(Str()).Opt().D("Apply to these client MAC addresses (on update, replaces the clients and keeps the networks)")),
+		P("network_ids", Array(Str()).Opt().D("Apply to all clients on these network IDs, see unifi_list_networks (on update, replaces the networks and keeps the clients)")),
 	}
 }
 
@@ -152,15 +200,35 @@ func integrationList(ctx context.Context, client *unifi.Client, path string) ([]
 	return nil, fmt.Errorf("%s returned more than %d pages of %d items; giving up", path, integrationMaxPages, integrationPageSize)
 }
 
+// findSite finds the site whose exact fields (short name or id) equal ref, or else the only one
+// with that display name; Undefined when there is none.
+func findSite(sites []any, ref string, exact []string, display string) (any, error) {
+	for _, field := range exact {
+		if match := ojson.Find(sites, func(s any) bool { return ojson.StrictEq(ojson.Get(s, field), ref) }); !ojson.IsUndefined(match) {
+			return match, nil
+		}
+	}
+	named := ojson.Filter(sites, func(s any) bool { return ojson.StrictEq(ojson.Get(s, display), ref) })
+	if len(named) > 1 {
+		names := make([]string, len(named))
+		for i, s := range named {
+			names[i] = ojson.String(ojson.Get(s, exact[0]))
+		}
+		return nil, fmt.Errorf(`%d sites are called "%s"; use one of their short names instead: %s`, len(named), ref, strings.Join(names, ", "))
+	}
+	return firstOf(named), nil
+}
+
 // integrationSiteID resolves a site name to the official integration API site UUID.
 func integrationSiteID(ctx context.Context, client *unifi.Client, site string) (string, error) {
 	sites, err := integrationList(ctx, client, "/integration/v1/sites")
 	if err != nil {
 		return "", err
 	}
-	match := ojson.Find(sites, func(s any) bool {
-		return ojson.Includes([]any{ojson.Get(s, "internalReference"), ojson.Get(s, "name"), ojson.Get(s, "id")}, site)
-	})
+	match, err := findSite(sites, site, []string{"internalReference", "id"}, "name")
+	if err != nil {
+		return "", err
+	}
 	id := ojson.Get(match, "id")
 	if !ojson.Truthy(id) {
 		return "", fmt.Errorf(`Could not find site "%s" in the integration API (/integration/v1/sites); pass its internalReference, name or id as site`, site)
@@ -1089,7 +1157,14 @@ func registerFirewall(c *Context) {
 		Handler: func(ctx context.Context, a Args) (any, error) {
 			s := c.site(a)
 			id := a.Str("id")
-			targets, err := targetDevices(a)
+			var current *Obj
+			var err error
+			if id != "" {
+				if current, err = v2Get(ctx, client, s, "trafficrules", id); err != nil {
+					return nil, err
+				}
+			}
+			targets, err := targetDevices(a, current)
 			if err != nil {
 				return nil, err
 			}
@@ -1106,12 +1181,6 @@ func registerFirewall(c *Context) {
 				"regions", a.Get("regions"),
 				"schedule", a.Get("schedule"),
 			)
-			var current *Obj
-			if id != "" {
-				if current, err = v2Get(ctx, client, s, "trafficrules", id); err != nil {
-					return nil, err
-				}
-			}
 			if a.Has("download_limit_kbps") || a.Has("upload_limit_kbps") {
 				prev := ojson.Coalesce(current.Get("bandwidth_limit"), ojson.New())
 				patch.Set("bandwidth_limit", ojson.Spread(prev, ojson.New(
@@ -1126,6 +1195,11 @@ func registerFirewall(c *Context) {
 
 			if current != nil {
 				merged := ojson.Spread(current, patch, a.Get("extra"))
+				if setsTargets(a, targets) {
+					if err := checkTargets(merged); err != nil {
+						return nil, err
+					}
+				}
 				e, err := enc(id)
 				if err != nil {
 					return nil, err
@@ -1153,6 +1227,9 @@ func registerFirewall(c *Context) {
 				"bandwidth_limit", ojson.New("enabled", false, "download_limit_kbps", 1024.0, "upload_limit_kbps", 1024.0),
 				"schedule", ojson.New("mode", "ALWAYS", "repeat_on_days", []any{}, "time_all_day", false),
 			), patch, a.Get("extra"))
+			if err := checkTargets(body); err != nil {
+				return nil, err
+			}
 			saved, err := v2Save(ctx, client, s, "trafficrules", "", body)
 			if err != nil {
 				return nil, trafficRuleError(err)

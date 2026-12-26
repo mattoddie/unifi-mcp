@@ -65,7 +65,7 @@ Once the server is connected, just talk to your assistant about your network. Th
 
 - *"Turn on SNMP with community 'monitoring'."* → `key: snmp`, `changes: {enabled: true, community: "monitoring"}` (writes)
 - *"Set mDNS to automatic."* → `key: mdns`, `changes: {mode: "auto"}` (writes)
-- *"Back up the controller every Monday at 03:00 and keep 7 backups."* → `key: super_mgmt`, `changes: {autobackup_enabled: true, autobackup_cron_expr: "0 3 * * 1", autobackup_max_files: 7}` (writes)
+- *"Back up the controller every Monday at 03:00 and keep 7 backups."* → `key: super_mgmt`, `changes: {autobackup_enabled: true, autobackup_cron_expr: "0 3 * * 1", autobackup_max_files: 7}` (writes; keeping fewer backups than now deletes the oldest ones, so that needs deletes on too)
 
 **Guests and hotspot**
 
@@ -124,13 +124,13 @@ Only the first change is previewed. A tool that would do more afterwards, such a
 Configuration objects such as networks, WLANs, firewall rules, port forwards and routes are managed with one `unifi_save_*` tool each:
 
 - **Without `id`** it **creates** a new object. Sensible defaults fill in anything not given.
-- **With `id`** it **updates** that object, changing **only the fields you pass**. Everything else stays as it is.
+- **With `id`** it **updates** that object, changing **only the fields you pass**. Everything else stays as it is. In traffic rules and routes, `client_macs` replaces the rule's clients and keeps its networks, and `network_ids` the other way round. To drop one kind, pass an empty list for it along with the other list. So to narrow a rule from a network to one client, pass the client and `network_ids: []`. Empty lists on their own are refused: to apply a rule to everyone, pass `all_clients: true`.
 
 So *"turn off the guest WiFi"* becomes `unifi_save_wlan {id: "…", enabled: false}`, and the SSID's password, VLAN and other settings stay untouched.
 
 ### Deleting
 
-Deleting needs `UNIFI_ALLOW_DELETES=true` as well. This covers forgetting clients and revoking hotspot vouchers too. With it off, the delete tools don't exist, and the raw API tool refuses `DELETE` requests and requests that delete, forget, revoke, remove, reset, clear, purge or factory-reset something, and only sends classic `cmd/<manager>` commands that are known not to delete anything. You can still *disable* most objects with `enabled: false`, which is easy to undo.
+Deleting needs `UNIFI_ALLOW_DELETES=true` as well. This covers forgetting clients and revoking hotspot vouchers too. With it off, the delete tools don't exist, and the raw API tool refuses `DELETE` requests and requests that delete, forget, revoke, remove, reset, clear, purge or factory-reset something, and only sends classic `cmd/<manager>` commands that are known not to delete anything. Lowering the number of automatic backups to keep is refused as well, because it deletes the oldest ones. You can still *disable* most objects with `enabled: false`, which is easy to undo.
 
 ### Confirming what can't be undone
 
@@ -154,7 +154,7 @@ Tick the box and accept to go ahead. Declining or dismissing it changes nothing,
 
 This uses MCP *elicitation*. It works over stdio with clients that support elicitation, and over HTTP with clients on MCP protocol version 2026-07-28 or later. Older clients over HTTP can't be asked, because the server answers each HTTP request on its own. Over HTTP the answer must reach the same server process that asked, so run one instance. After a restart in between you're simply asked again, but behind a load balancer with several instances a yes may never count. Where the client can't ask, these tools need `confirm: true` instead, which the model should only pass once you've agreed.
 
-Nothing else asks. The other delete tools, such as those for firewall rules, port forwards, routes and DNS records, remove a few settings that are easy to put back. Two to watch: a revoked voucher's code can't be brought back (a new voucher has a new code), and deleting a port profile moves its switch ports to the default profile, so they need assigning again. Changes such as restarts and edits don't ask either, and nor does the raw API tool (`unifi_api_request`, in the opt-in `raw` toolset), so leave it off if you rely on confirmations.
+Nothing else asks. The other delete tools, such as those for firewall rules, port forwards, routes and DNS records, remove a few settings that are easy to put back. Three to watch: `unifi_revoke_admin` takes away an administrator's access to the site, and they must be invited again to get it back; a revoked voucher's code can't be brought back (a new voucher has a new code), and deleting a port profile moves its switch ports to the default profile, so they need assigning again. Changes such as restarts and edits don't ask either, and nor does the raw API tool (`unifi_api_request`, in the opt-in `raw` toolset), so leave it off if you rely on confirmations.
 
 ### Actions
 
@@ -226,7 +226,7 @@ To find the right field names, ask the assistant to fetch the object with `raw: 
 | `UNIFI_ALLOW_WRITES=true` | `GET`, `POST`, `PUT`, `PATCH`, except delete-like commands such as `{"cmd": "delete-site"}` or `forget-sta` |
 | `+ UNIFI_ALLOW_DELETES=true` | All, including `DELETE` |
 
-Paths must stay inside the Network application: `.` and `..` segments (also percent-encoded), backslashes and query strings in the path are refused. So are empty segments (`//`), `;` and double percent-encoding (`%25`), which the web servers in front of the controller would normalise into a different path from the one the checks saw. Pass query parameters with the `query` argument.
+Paths must stay inside the Network application: `.` and `..` segments (also percent-encoded), backslashes and query strings in the path are refused. So are empty segments (`//`), `;` and double percent-encoding (`%25`), which the web servers in front of the controller would normalise into a different path from the one the checks saw. Pass query parameters with the `query` argument. A request `body` must be a JSON object or list: a string of JSON is refused, except with `GET`.
 
 The `raw` toolset is off unless you name it in `UNIFI_TOOLSETS` (`all` leaves it out), so by default the assistant is limited to the curated tools.
 

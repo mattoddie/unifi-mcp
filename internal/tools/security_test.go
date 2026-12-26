@@ -94,7 +94,7 @@ func TestRawToolEncodedDeleteIsRejected(t *testing.T) {
 		t.Errorf("encoded delete reached the controller: %+v", reqs)
 	}
 	// The gate itself also looks at the decoded path.
-	eq(t, "decoded", deleteLikeReason("/v2/x/batch-d%65lete", ojson.Undefined), `path segment "batch-delete"`)
+	eq(t, "decoded", deleteLikeReason("/v2/x/batch-d%65lete", nil, ojson.Undefined), `path segment "batch-delete"`)
 }
 
 // Regression test: nginx merges repeated slashes and Tomcat drops ";params",
@@ -212,7 +212,7 @@ func TestDeleteLikeReason(t *testing.T) {
 		{"/api/s/default/cmd/x", js(`{"cmd":"Remove-Thing"}`), `command "Remove-Thing"`},
 		{"/api/s/default/cmd/x", js(`[{"cmd":"ok"},{"cmd":"forget"}]`), `command "forget"`},
 		{"/v2/api/site/default/thing/reset", ojson.Undefined, `path segment "reset"`},
-		{"/api/s/default/cmd/x", js(`{"cmd":5}`), ""},
+		{"/api/s/default/cmd/x", js(`{"cmd":5}`), "its command can't be checked: the body must be a JSON object with \"cmd\" as a string"},
 		{"/api/s/default/cmd/devmgr", js(`{"cmd":"set-default"}`), `command "set-default"`},
 		{"/api/s/default/cmd/devmgr/set-rollupgrade", js(`{}`), ""},
 		{"/api/s/default/cmd/devmgr/mystery", js(`{}`), `command "mystery" for devmgr isn't on the list of commands known not to delete anything`},
@@ -223,7 +223,7 @@ func TestDeleteLikeReason(t *testing.T) {
 		{"/api/s/default/cmd/x", js(`{"cmd":"erase"}`), `command "erase"`},
 		{"/api/s/default/cmd/x", js(`{"cmd":"factory"}`), `command "factory"`},
 	} {
-		if got := deleteLikeReason(c.path, c.body); got != c.want {
+		if got := deleteLikeReason(c.path, nil, c.body); got != c.want {
 			t.Errorf("%s: %q, want %q", c.path, got, c.want)
 		}
 	}

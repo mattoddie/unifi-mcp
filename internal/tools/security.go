@@ -190,6 +190,9 @@ func registerSecurity(c *Context) {
 			}
 			if dpiPatch.Len() > 0 {
 				dpi, err := updateSetting(ctx, client, s, "dpi", dpiPatch)
+				if err != nil && ipsPatch.Len() > 0 {
+					return nil, fmt.Errorf("The threat management (IPS) change was made, but the traffic identification change failed: %w", err)
+				}
 				if err != nil {
 					return nil, err
 				}

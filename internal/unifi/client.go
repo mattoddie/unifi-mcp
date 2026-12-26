@@ -7,10 +7,12 @@ import (
 	"fmt"
 	"io"
 	"net/http"
+	"net/http/httptrace"
 	"net/url"
 	"regexp"
 	"strings"
 	"sync"
+	"sync/atomic"
 	"time"
 
 	"github.com/mattoddie/unifi-mcp/internal/config"
@@ -22,7 +24,14 @@ type Error struct {
 	Message string
 	// Status is the HTTP status, when there was a response.
 	Status int
+	// unsure marks a failure that doesn't tell whether the controller acted on the request: it
+	// was sent, but no usable answer came back.
+	unsure bool
 }
+
+// mayHaveBeenMade is added to the error when a change was sent but its answer never arrived or
+// couldn't be read.
+const mayHaveBeenMade = " The change may have been made all the same: check the current state before trying again."
 
 func (e *Error) Error() string { return e.Message }
 
@@ -250,6 +259,13 @@ func (c *Client) Request(ctx context.Context, method, path string, opts *Options
 	generation := c.generation
 	c.mu.Unlock()
 
+	warn := func(err error) error {
+		var e *Error
+		if changes && errors.As(err, &e) && e.unsure {
+			e.Message = strings.TrimSuffix(e.Message, ".") + "." + mayHaveBeenMade
+		}
+		return err
+	}
 	send := func() (*response, error) {
 		res, err := c.send(ctx, method, prefix+path, opts, prefix)
 		if changes && call != nil {
@@ -259,7 +275,7 @@ func (c *Client) Request(ctx context.Context, method, path string, opts *Options
 			}
 			call.recordSent(method, path, status)
 		}
-		return res, err
+		return res, warn(err)
 	}
 	res, err := send()
 	if err != nil {
@@ -282,7 +298,7 @@ func (c *Client) Request(ctx context.Context, method, path string, opts *Options
 	if err == nil && method == "GET" && call != nil {
 		call.remember(path, data)
 	}
-	return data, err
+	return data, warn(err)
 }
 
 // reauthenticate replaces a session the controller rejected. generation is the
@@ -537,9 +553,18 @@ func (c *Client) send(ctx context.Context, method, path string, opts *Options, r
 		c.mu.Unlock()
 	}
 
+	// GetConn runs again when the transport retries on a new connection, which it only does when
+	// the request can't have been acted on.
+	var connected atomic.Bool
+	req = req.WithContext(httptrace.WithClientTrace(ctx, &httptrace.ClientTrace{
+		GetConn: func(string) { connected.Store(false) },
+		GotConn: func(httptrace.GotConnInfo) { connected.Store(true) },
+	}))
 	res, err := httpClient.Do(req)
 	if err != nil {
-		return nil, c.networkError(err)
+		e := c.networkError(err)
+		e.unsure = connected.Load()
+		return nil, e
 	}
 	defer res.Body.Close()
 	if opts.Sink != nil && res.StatusCode >= 200 && res.StatusCode <= 299 {
@@ -559,10 +584,12 @@ func (c *Client) send(ctx context.Context, method, path string, opts *Options, r
 	}
 	data, err := io.ReadAll(io.LimitReader(res.Body, MaxResponseBytes+1))
 	if err != nil {
-		return nil, c.networkError(err)
+		e := c.networkError(err)
+		e.unsure = true
+		return nil, e
 	}
 	if len(data) > MaxResponseBytes {
-		return nil, &Error{Message: fmt.Sprintf("%s %s: the controller's response is larger than %d MiB, so it was not read", method, path, MaxResponseBytes>>20)}
+		return nil, &Error{Message: fmt.Sprintf("%s %s: the controller's response is larger than %d MiB, so it was not read", method, path, MaxResponseBytes>>20), unsure: true}
 	}
 	c.captureSession(res.Header)
 	return &response{status: res.StatusCode, header: res.Header, body: data}, nil
@@ -663,8 +690,10 @@ func (c *Client) parse(res *response, method, path string) (any, error) {
 			return nil, &Error{Message: fmt.Sprintf("%s %s was redirected (HTTP %d) to %s; check UNIFI_URL and UNIFI_CONTROLLER_TYPE", method, path, res.status, location), Status: res.status}
 		}
 		detail, ok := apiMsg.(string)
-		if !ok {
-			detail = sliceUTF16(text, 300)
+		if ok {
+			detail = redactString(detail, urlDefault)
+		} else {
+			detail = sliceUTF16(redactString(text, urlDefault), 300) // hidden first, so a cut can't leave half a secret
 		}
 		hint := ""
 		switch {
@@ -673,22 +702,28 @@ func (c *Client) parse(res *response, method, path string) (any, error) {
 		case res.status == 404:
 			hint = " (endpoint not found; it may not exist on this Network application version)"
 		}
-		return nil, &Error{Message: fmt.Sprintf("%s %s failed with HTTP %d: %s%s", method, path, res.status, detail, hint), Status: res.status}
+		return nil, &Error{Message: fmt.Sprintf("%s %s failed with HTTP %d: %s%s", method, path, res.status, detail, hint), Status: res.status, unsure: gaveUp(res.status)}
 	}
 	if ojson.IsUndefined(parsed) {
 		if text == "" {
 			return ojson.Undefined, nil
 		}
-		return nil, &Error{Message: fmt.Sprintf("%s %s returned a non-JSON response: %s", method, path, sliceUTF16(text, 200)), Status: res.status}
+		return nil, &Error{Message: fmt.Sprintf("%s %s returned a non-JSON response: %s", method, path, sliceUTF16(redactString(text, urlDefault), 200)), Status: res.status, unsure: true}
 	}
 	if rc, _ := ojson.Get(parsed, "meta", "rc").(string); rc == "error" {
 		msg := ojson.Coalesce(ojson.Get(parsed, "meta", "msg"), "unknown error")
-		return nil, &Error{Message: fmt.Sprintf("%s %s failed: %s", method, path, ojson.String(msg)), Status: res.status}
+		return nil, &Error{Message: fmt.Sprintf("%s %s failed: %s", method, path, redactString(ojson.String(msg), urlDefault)), Status: res.status}
 	}
 	if o, ok := ojson.AsObj(parsed); ok && o.Has("meta") && o.Has("data") {
 		return o.Get("data"), nil
 	}
 	return parsed, nil
+}
+
+// gaveUp reports whether status means that something between here and the controller stopped
+// waiting for its answer: a timeout, or a proxy's gateway errors (520 to 524 are Cloudflare's).
+func gaveUp(status int) bool {
+	return status == 408 || status == 499 || (status >= 502 && status <= 504) || (status >= 520 && status <= 524)
 }
 
 // sliceUTF16 is JavaScript's text.slice(0, n), counting UTF-16 code units.

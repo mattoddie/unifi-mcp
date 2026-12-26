@@ -232,6 +232,11 @@ type differ struct{ changed, added, removed *ojson.Obj }
 // walk compares from and to at path; key is the nearest object key, used to
 // decide whether a value is a secret.
 func (d *differ) walk(path, key string, from, to any, removals bool) {
+	if isSecretField(key) || isWebhookField(key) {
+		// Compared whole: the names inside don't show that the values are secret.
+		d.compare(path, key, from, to)
+		return
+	}
 	fo, fok := ojson.AsObj(from)
 	tob, tok := ojson.AsObj(to)
 	if fok && tok {
@@ -260,6 +265,10 @@ func (d *differ) walk(path, key string, from, to any, removals bool) {
 		}
 		return
 	}
+	d.compare(path, key, from, to)
+}
+
+func (d *differ) compare(path, key string, from, to any) {
 	fs, _ := ojson.Stringify(from)
 	ts, _ := ojson.Stringify(to)
 	if fs != ts {

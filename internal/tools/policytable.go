@@ -7,6 +7,7 @@ package tools
 import (
 	"context"
 	"math"
+	"slices"
 
 	"github.com/mattoddie/unifi-mcp/internal/ojson"
 	"github.com/mattoddie/unifi-mcp/internal/unifi"
@@ -688,7 +689,11 @@ func registerPolicyTable(c *Context) {
 			if !ok || !ojson.Truthy(result.Get("_id")) {
 				// Some versions answer an empty body; read the rule back by name.
 				if all, err := v2List(ctx, client, s, "acl-rules"); err == nil {
-					if found, ok := ojson.AsObj(ojson.Find(all, func(r any) bool { return ojson.StrictEq(ojson.Get(r, "name"), body.Get("name")) })); ok {
+					if found, ok := ojson.AsObj(ojson.Find(all, func(r any) bool {
+						// Names aren't unique: a rule that was there before isn't the new one.
+						older := slices.ContainsFunc(existing, func(e any) bool { return ojson.StrictEq(ojson.Get(e, "_id"), ojson.Get(r, "_id")) })
+						return !older && ojson.StrictEq(ojson.Get(r, "name"), body.Get("name"))
+					})); ok {
 						result = found
 					}
 				}

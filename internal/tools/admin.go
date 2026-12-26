@@ -34,6 +34,27 @@ func summarizeAdmin(a *Obj) *Obj {
 	)
 }
 
+// backupLimit is how many automatic backups super_mgmt keeps. The controller deletes the oldest
+// ones when it is lowered.
+const backupLimit = "autobackup_max_files"
+
+// checkBackupLimit refuses, with deletes disabled, a backup limit that is lower than the current
+// one or can't be compared with it.
+func checkBackupLimit(c *Context, current, value any) error {
+	if c.AllowDeletes {
+		return nil
+	}
+	from, known := ojson.Num(current)
+	to, ok := ojson.Num(value)
+	switch {
+	case !known:
+		return errorf("Delete access is disabled, and the current autobackup_max_files can't be read, so setting it might delete backups. Set UNIFI_ALLOW_DELETES=true to allow it.")
+	case !ok || to < from:
+		return fmt.Errorf("Delete access is disabled, and autobackup_max_files below the current %v deletes the oldest backups. Set UNIFI_ALLOW_DELETES=true to allow it, or pass a number of at least %v.", from, from)
+	}
+	return nil
+}
+
 func registerAdmin(c *Context) {
 	client := c.Client
 
@@ -72,7 +93,7 @@ func registerAdmin(c *Context) {
 
 	c.add(Def{
 		Toolset: "admin", Name: "unifi_update_site_settings", Title: "Update site settings",
-		Description: "Change fields of one site setting object (see unifi_get_site_settings for keys and current field names). Only the given fields change. Examples: key=mgmt {led_enabled:false} or {auto_upgrade:true, auto_upgrade_hour:3}; key=rsyslogd {enabled:true, ip:'10.0.0.5', port:514}; key=ntp {ntp_server_1:'pool.ntp.org'}; key=snmp {enabled:true, community:'...'} (SNMPv3: enabledV3, username, x_password); key=mdns {mode:'auto'} (all, auto or custom); key=super_mgmt {autobackup_enabled:true, autobackup_cron_expr:'0 3 * * 1', autobackup_max_files:7}.",
+		Description: "Change fields of one site setting object (see unifi_get_site_settings for keys and current field names). Only the given fields change. Examples: key=mgmt {led_enabled:false} or {auto_upgrade:true, auto_upgrade_hour:3}; key=rsyslogd {enabled:true, ip:'10.0.0.5', port:514}; key=ntp {ntp_server_1:'pool.ntp.org'}; key=snmp {enabled:true, community:'...'} (SNMPv3: enabledV3, username, x_password); key=mdns {mode:'auto'} (all, auto or custom); key=super_mgmt {autobackup_enabled:true, autobackup_cron_expr:'0 3 * * 1', autobackup_max_files:7} (lowering autobackup_max_files deletes the oldest backups, so it needs UNIFI_ALLOW_DELETES=true).",
 		Gate:        Write, Destructive: boolPtr(true),
 		Input: props(
 			siteArg(),
@@ -87,6 +108,15 @@ func registerAdmin(c *Context) {
 			for _, forbidden := range []string{"_id", "key", "site_id"} {
 				if changes.Has(forbidden) {
 					return nil, fmt.Errorf(`"%s" cannot be changed`, forbidden)
+				}
+			}
+			if changes.Has(backupLimit) && !c.AllowDeletes {
+				current, err := getSetting(ctx, client, c.site(a), a.Str("key"))
+				if err != nil {
+					return nil, err
+				}
+				if err := checkBackupLimit(c, current.Get(backupLimit), changes.Get(backupLimit)); err != nil {
+					return nil, err
 				}
 			}
 			updated, err := updateSetting(ctx, client, c.site(a), a.Str("key"), changes)

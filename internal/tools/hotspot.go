@@ -77,19 +77,26 @@ func registerHotspot(c *Context) {
 			}
 			created := first(res)
 			vouchers := []any{}
+			why := ""
 			if ct := ojson.Get(created, "create_time"); ojson.Truthy(ct) {
 				list, err := client.SitePostRead(ctx, s, "stat/voucher", ojson.New("create_time", ct))
 				if err != nil {
-					return nil, err
+					why = " (" + err.Error() + ")"
+				} else {
+					vouchers = arr(list)
 				}
-				vouchers = arr(list)
 			}
 			var n any = count
 			if len(vouchers) > 0 {
 				n = len(vouchers)
 			}
-			return ojson.New(
+			var note any = U
+			if len(vouchers) == 0 {
+				note = "The vouchers were created, but their codes couldn't be read back" + why + ". Don't create them again: see unifi_list_vouchers."
+			}
+			return unifi.Defined(
 				"created", n,
+				"note", note,
 				"vouchers", mapObjs(vouchers, func(v *Obj) any {
 					g := v.Get
 					return unifi.Compact(
@@ -222,7 +229,13 @@ func registerHotspot(c *Context) {
 			}
 			return fmt.Sprintf("Permanently delete the hotspot operator %s (id %s) on site %s? Its password is lost, and whoever uses it can no longer sign in to the hotspot manager. This can't be undone.", quoted(op.Get("name")), a.Str("id"), s), nil
 		},
-		Handler: deleteHandler(c, "hotspotop", false),
+		Handler: func(ctx context.Context, a Args) (any, error) {
+			// Checked first, so a dry run refuses an operator that doesn't exist too.
+			if _, err := restGet(ctx, client, c.site(a), "hotspotop", a.Str("id")); err != nil {
+				return nil, err
+			}
+			return deleteHandler(c, "hotspotop", false)(ctx, a)
+		},
 	})
 
 	// ---------------------------------------------------------------- guest portal
