@@ -570,6 +570,25 @@ const neighbourArcs = [28, 52, 76, 100, 124].map((r) => arc(1285, 724, r, 72));
       </section>
     </main>
 
+    <section class="posts" aria-label="From the blog">
+      <div class="wrap posts-grid">
+        <a class="more-servers-card" href="https://mattoddie.dev/homelab/unifi-force-local-dns/">
+          <span class="more-servers-text">
+            <span class="more-servers-title">My TV tried to dodge my UniFi DNS</span>
+            <span class="more-servers-desc">How unifi-mcp found the devices skipping my gateway's DNS, and the redirects and blocks that brought them back.</span>
+          </span>
+          <span class="more-servers-go">Read the post</span>
+        </a>
+        <a class="more-servers-card" href="https://mattoddie.dev/homelab/unifi-lab-network/">
+          <span class="more-servers-text">
+            <span class="more-servers-title">Set up an isolated lab VLAN in UniFi</span>
+            <span class="more-servers-desc">A separate network, switch ports and a firewall zone that keeps lab machines contained.</span>
+          </span>
+          <span class="more-servers-go">Read the post</span>
+        </a>
+      </div>
+    </section>
+
     <section class="more-servers" aria-label="More MCP servers">
       <div class="wrap">
         <a class="more-servers-card" href="https://mcp.mattoddie.dev/">
@@ -1079,6 +1098,9 @@ const neighbourArcs = [28, 52, 76, 100, 124].map((r) => arc(1285, 724, r, 72));
       .more-servers-go { display: inline-flex; align-items: center; gap: 7px; font-weight: 600; color: #a5b4fc; white-space: nowrap; }
       .more-servers-go svg { width: 13px; height: 13px; }
       .more-servers-card:hover .more-servers-go { text-decoration: underline; }
+
+      /* Posts on mattoddie.dev, in the same cards as More servers */
+      .posts-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 380px), 1fr)); gap: 16px; }
 
       .footer { border-top: 1px solid var(--line); padding: 36px 0 calc(36px + env(safe-area-inset-bottom, 0px)); background: var(--bg-2); }
       .foot-inner { display: grid; gap: 14px; }
