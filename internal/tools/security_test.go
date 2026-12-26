@@ -94,7 +94,7 @@ func TestRawToolEncodedDeleteIsRejected(t *testing.T) {
 		t.Errorf("encoded delete reached the controller: %+v", reqs)
 	}
 	// The gate itself also looks at the decoded path.
-	eq(t, "decoded", deleteLikeReason("/v2/x/batch-d%65lete", ojson.Undefined), `path segment "batch-delete"`)
+	eq(t, "decoded", deleteLikeReason("/v2/x/batch-d%65lete", nil, ojson.Undefined), `path segment "batch-delete"`)
 }
 
 // Regression test: nginx merges repeated slashes and Tomcat drops ";params",
@@ -223,7 +223,7 @@ func TestDeleteLikeReason(t *testing.T) {
 		{"/api/s/default/cmd/x", js(`{"cmd":"erase"}`), `command "erase"`},
 		{"/api/s/default/cmd/x", js(`{"cmd":"factory"}`), `command "factory"`},
 	} {
-		if got := deleteLikeReason(c.path, c.body); got != c.want {
+		if got := deleteLikeReason(c.path, nil, c.body); got != c.want {
 			t.Errorf("%s: %q, want %q", c.path, got, c.want)
 		}
 	}

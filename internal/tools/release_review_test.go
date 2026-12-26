@@ -403,3 +403,141 @@ func TestDryRunDeletesCheckTheObject(t *testing.T) {
 	env.call("unifi_delete_hotspot_operator", `{"id":"o1","dry_run":true}`)
 	env.call("unifi_delete_network", `{"id":"lan","dry_run":true}`)
 }
+
+// ---------------------------------------------------------------- after the independent review
+
+// Results hide secrets, so saving one back would replace the real value.
+func TestRedactedValuesAreNotSaved(t *testing.T) {
+	env := startMock(t, toolOptions(true, true))
+	env.mock.Seed("rest", "setting", `[{"_id":"s1","key":"mgmt"}]`)
+	for _, c := range []struct{ tool, args string }{
+		{"unifi_save_dynamic_dns", `{"id":"d1","server":"www.ddns.example/update?domains=%h&token=[redacted]"}`},
+		{"unifi_update_site_settings", `{"key":"mgmt","changes":{"x_list":["[redacted]"]}}`},
+		{"unifi_update_site_settings", `{"key":"mgmt","changes":{"x_password":"[redacted]"},"dry_run":true}`},
+		{"unifi_api_request", `{"method":"PUT","path":"/api/s/default/rest/wlanconf/w1","body":{"x_passphrase":"[redacted]"}}`},
+	} {
+		env.refused(c.tool, c.args, "[redacted]")
+	}
+}
+
+func TestEditableSettingsStayReadable(t *testing.T) {
+	env := startMock(t, toolOptions(true, true))
+	env.mock.Seed("rest", "setting", `[{"_id":"s1","key":"mgmt","x_ssh_keys":[{"name":"laptop","type":"ssh-ed25519","key":"AAAAC3NzaC1lZDI1NTE5AAAAIfakefakefakefake=="}],"x_ssh_password":"S_ssh"}]`)
+	out := text(callRaw(t, env.mcp, "unifi_get_site_settings", `{"key":"mgmt"}`))
+	contains(t, "public SSH keys", out, "AAAAC3NzaC1lZDI1NTE5AAAAIfakefakefakefake==")
+	lacks(t, "settings", out, "S_ssh")
+}
+
+func TestTargetsMustBeNamed(t *testing.T) {
+	const everyone = `[{"_id":"r1","description":"All","matching_target":"DOMAIN","target_devices":[{"type":"ALL_CLIENTS"}]}]`
+	for _, c := range []struct{ tool, collection, create string }{
+		{"unifi_save_traffic_rule", "trafficrules", `"action":"BLOCK","matching_target":"INTERNET"`},
+		{"unifi_save_traffic_route", "trafficroutes", `"description":"x","network_id":"n9","matching_target":"DOMAIN","domains":["example.com"]`},
+	} {
+		env := startMock(t, toolOptions(true, false))
+		env.mock.Seed("v2", c.collection, everyone)
+		for _, targets := range []string{
+			`"all_clients":false`, `"network_ids":[""]`, `"network_ids":["n1"," "]`,
+			`"extra":{"target_devices":[]}`, `"extra":{"target_devices":null}`, `"extra":{"target_devices":[{"type":"NETWORK"}]}`,
+			`"extra":{"target_devices":[{"type":"CLIENT","client_mac":""}]}`, `"extra":{"target_devices":["x"]}`,
+			`"client_macs":["11:22:33:44:55:66"],"extra":{"target_devices":[]}`,
+		} {
+			env.refused(c.tool, `{`+c.create+`,`+targets+`}`, "client")
+			env.refused(c.tool, `{"id":"r1",`+targets+`}`, "client")
+		}
+		// Not all clients is already true of this rule, so other changes go ahead.
+		env.mock.Seed("v2", c.collection, `[{"_id":"r1","matching_target":"DOMAIN",`+tabletTargets+`}]`).ClearRequests()
+		env.call(c.tool, `{"id":"r1","all_clients":false,"enabled":false}`)
+		eq(t, "targets kept", get(changesSent(env.mock)[0].Body, "target_devices"), get(js(`{`+tabletTargets+`}`), "target_devices"))
+		env.call(c.tool, `{"id":"r1","all_clients":false,"extra":{`+tabletTargets+`}}`)
+		env.mock.Seed("v2", c.collection, everyone)
+		env.call(c.tool, `{"id":"r1","all_clients":false,"extra":{`+tabletTargets+`}}`)
+		// A rule whose targets this version doesn't know can still be renamed.
+		env.mock.Seed("v2", c.collection, `[{"_id":"r1","matching_target":"DOMAIN","target_devices":[]}]`)
+		env.call(c.tool, `{"id":"r1","description":"new name"}`)
+	}
+}
+
+func TestInternetRouteWithEveryoneAmongTheTargets(t *testing.T) {
+	env := startMock(t, toolOptions(true, false))
+	const mixed = `"target_devices":[{"type":"NETWORK","network_id":"n1"},{"type":"ALL_CLIENTS"}]`
+	env.refused("unifi_save_traffic_route", `{"description":"x","network_id":"n9","matching_target":"INTERNET","extra":{`+mixed+`}}`, "explicit client_macs")
+	// A route that was already like that can still be changed.
+	for _, targets := range []string{mixed, `"target_devices":[{"type":"ALL_CLIENTS"}]`} {
+		env.mock.Seed("v2", "trafficroutes", `[{"_id":"r1","matching_target":"INTERNET",`+targets+`}]`)
+		env.call("unifi_save_traffic_route", `{"id":"r1","enabled":false}`)
+	}
+}
+
+func TestControllerErrorsAreRedacted(t *testing.T) {
+	path := filepath.Join(t.TempDir(), "audit.log")
+	env := auditEnv(t, path)
+	var status int
+	var answer string
+	env.mock.On("PUT", `rest/wlanconf/w1$`, func(any, []string, url.Values) (int, any) { return status, js(answer) })
+	for _, answer = range []string{
+		`{"meta":{"rc":"error"},"x_passphrase":"S_echo"}`,
+		`{"meta":{"rc":"error","msg":"bad server ddns.example/u?token=S_echo"}}`,
+		`{"message":"rejected {\"x_passphrase\":\"S_echo\"}"}`,
+		`{"pad":"` + strings.Repeat("a", 255) + `","x_passphrase":"S_echo` + strings.Repeat("b", 100) + `"}`,
+	} {
+		for _, status = range []int{400, 200} {
+			lacks(t, answer, text(callRaw(t, env.mcp, "unifi_save_wlan", `{"id":"w1","name":"Office"}`)), "S_echo")
+		}
+	}
+	// A refused call names its arguments, and those can hold secrets too.
+	env.mock.Seed("rest", "setting", `[]`)
+	callRaw(t, env.mcp, "unifi_update_site_settings", `{"key":"https://sam:S_echo@h.example/","changes":{"a":1}}`)
+	log, err := os.ReadFile(path)
+	if err != nil {
+		t.Fatal(err)
+	}
+	contains(t, "audit log", string(log), "@h.example/\\\" not found")
+	lacks(t, "audit log", string(log), "S_echo")
+}
+
+func TestRawCommandsInOddPlaces(t *testing.T) {
+	env := startMock(t, toolOptions(true, false))
+	env.mock.On("POST", `/cmd/`, fixed(unifitest.OK([]any{})))
+	for _, rest := range []string{
+		`"path":"/api/s/default/cmd/devmgr/restart","body":[{"cmd":["delete-x"]}]`,
+		`"path":"/api/s/default/cmd/devmgr/restart","body":{"Cmd":["delete-x"]}`,
+		`"path":"/api/s/default/cmd/devmgr","body":{"cmd":"restart","Cmd":["delete-x"]}`,
+		`"path":"/api/s/default/cmd/devmgr","query":{"cmd":"delete-site"},"body":{"cmd":"restart"}`,
+		`"path":"/api/s/default/cmd/devmgr/restart","query":{"CMD":"restart"}`,
+		`"path":"/api/cmd/sitemgr","body":{"cmd":["delete-site"]}`,
+		`"path":"/api/cmd/sitemgr","body":{"cmd":"add-site"}`,
+	} {
+		env.refused("unifi_api_request", `{"method":"POST",`+rest+`}`, "Delete access is disabled")
+	}
+	env.call("unifi_api_request", `{"method":"POST","path":"/api/s/default/cmd/devmgr/restart","body":{"mac":"aa:bb:cc:00:00:01"}}`)
+}
+
+func TestRawBackupLimitDetails(t *testing.T) {
+	env := startMock(t, toolOptions(true, false))
+	env.mock.Seed("rest", "setting", superMgmt)
+	env.refused("unifi_api_request", `{"method":"PUT","path":"/api/s/default/set/setting/super_mgmt","body":{"Autobackup_Max_Files":1}}`, "autobackup_max_files")
+	// The limit is compared with the one of the site in the path, not the default site's.
+	env.mock.On("GET", `^/api/s/branch/`, fixed(unifitest.OK(js(`[{"_id":"s2","key":"super_mgmt","autobackup_max_files":5}]`)))).
+		On("PUT", `^/api/s/branch/`, fixed(unifitest.OK([]any{})))
+	put := func(n string) string {
+		return `{"method":"PUT","path":"/api/s/branch/set/setting/super_mgmt","body":{"autobackup_max_files":` + n + `}}`
+	}
+	env.call("unifi_api_request", put("6"))
+	env.refused("unifi_api_request", put("4"), "current 5")
+}
+
+func TestVouchersWithNothingToReadBack(t *testing.T) {
+	env := startMock(t, toolOptions(true, false))
+	env.mock.On("POST", `cmd/hotspot$`, fixed(unifitest.OK(js(`[{"create_time":1700000000}]`)))).
+		On("POST", `stat/voucher$`, fixed(unifitest.OK([]any{})))
+	contains(t, "note", ojson.String(get(env.call("unifi_create_vouchers", `{"minutes":60,"count":5}`), "note")), "couldn't be read back")
+}
+
+func TestEventsOneLogMissingAndOneFailing(t *testing.T) {
+	env := startMock(t, toolOptions(false, false))
+	env.mock.On("POST", `stat/event$`, fixed(unifitest.OK([]any{}))).
+		On("POST", `system-log/device-alert$`, fixed(404, js(`{"message":"gone"}`))).
+		On("POST", `system-log/client-alert$`, fixed(500, js(`{"message":"boom"}`)))
+	contains(t, "error", env.callErr("unifi_list_events", `{}`), "boom")
+}

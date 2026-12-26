@@ -65,13 +65,24 @@ var knownCommands = map[string][]string{
 }
 
 // classicCmd matches everything under the classic command endpoints, including forms classicCmdPath doesn't know.
-var classicCmd = regexp.MustCompile(`(?i)^/api/s/[^/]+/cmd(/|$)`)
+var classicCmd = regexp.MustCompile(`(?i)^/api/(s/[^/]+/)?cmd(/|$)`)
 
-// hasCommand reports whether body is an object whose "cmd" is a string, so that commandsIn sees
-// the command the controller would run.
-func hasCommand(body any) bool {
-	_, ok := ojson.Get(body, "cmd").(string)
-	return ok
+// readableCommand reports whether commandsIn sees every command in body, and whether there is one
+// under the name the controller reads. Only an object whose every "cmd" is a string is readable.
+func readableCommand(body any) (readable, found bool) {
+	if ojson.IsNullish(body) {
+		return true, false
+	}
+	o, ok := ojson.AsObj(body)
+	if !ok {
+		return false, false
+	}
+	for _, k := range o.Keys() {
+		if _, text := o.Get(k).(string); strings.EqualFold(k, "cmd") && !text {
+			return false, false
+		}
+	}
+	return true, o.Has("cmd")
 }
 
 // commandsIn returns the string values of every "cmd" key (in any letter case)
@@ -99,7 +110,7 @@ func commandsIn(body any) []string {
 // deleteLikeReason is the reason a non-GET raw request counts as a delete, if
 // it does. path must already have passed unifi.AssertSafePath; it is checked
 // after percent-decoding, so an encoded word can't slip past.
-func deleteLikeReason(path string, body any) string {
+func deleteLikeReason(path string, query *Obj, body any) string {
 	if decoded, err := url.PathUnescape(path); err == nil {
 		path = decoded
 	} else {
@@ -121,7 +132,12 @@ func deleteLikeReason(path string, body any) string {
 		if m == nil {
 			return "it isn't a known form of cmd/<manager> request"
 		}
-		if cmd := ojson.Get(body, "cmd"); !hasCommand(body) && (m[2] == "" || !ojson.IsUndefined(cmd)) {
+		for _, k := range query.Keys() {
+			if strings.EqualFold(k, "cmd") {
+				return `"cmd" belongs in the body, not the query`
+			}
+		}
+		if readable, found := readableCommand(body); !readable || (m[2] == "" && !found) {
 			return `its command can't be checked: the body must be a JSON object with "cmd" as a string`
 		}
 		known, ok := knownCommands[strings.ToLower(m[1])]
@@ -180,7 +196,7 @@ func settingValues(v any, name string) []any {
 	}
 	if o, ok := ojson.AsObj(v); ok {
 		for _, k := range o.Keys() {
-			if k == name {
+			if strings.EqualFold(k, name) {
 				out = append(out, o.Get(k))
 			} else {
 				out = append(out, settingValues(o.Get(k), name)...)
@@ -260,7 +276,7 @@ func registerRaw(c *Context) {
 				return nil, fmt.Errorf("Path %q is not allowed: UNIFI_RAW_ALLOWED_PATHS limits this tool to %s and paths under them", path, strings.Join(c.RawAllowedPaths, ", "))
 			}
 			if method != "GET" && !c.AllowDeletes {
-				if reason := deleteLikeReason(path, a.Get("body")); reason != "" {
+				if reason := deleteLikeReason(path, a.Obj("query"), a.Get("body")); reason != "" {
 					return nil, fmt.Errorf("Delete access is disabled and this request looks like a delete (%s). Set UNIFI_ALLOW_DELETES=true to allow it.", reason)
 				}
 				if err := checkRawBackupLimit(ctx, c, decoded, a.Get("body")); err != nil {

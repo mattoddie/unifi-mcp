@@ -517,12 +517,21 @@ func TestUnansweredChangesSayTheyMayHaveBeenMade(t *testing.T) {
 		{"502", answer(502, `{"message":"Bad Gateway"}`), true},
 		{"503", answer(503, "busy"), true},
 		{"504", answer(504, "<html>"), true},
+		{"408", answer(408, "late"), true},
+		{"499", answer(499, "gone"), true},
+		{"520", answer(520, "odd"), true},
+		{"524", answer(524, "<html>"), true},
+		{"too large", answer(200, strings.Repeat("a", unifi.MaxResponseBytes+1)), true},
 		{"400", answer(400, `{"meta":{"rc":"error","msg":"api.err.Invalid"}}`), false},
 		{"500", answer(500, `{"message":"boom"}`), false},
 		{"refused in a 200", answer(200, `{"meta":{"rc":"error","msg":"api.err.Invalid"},"data":[]}`), false},
 	} {
 		t.Run(c.name, func(t *testing.T) {
-			client := answering(t, c.handler, "UNIFI_TIMEOUT_MS", "300")
+			timeout := "300"
+			if c.name == "too large" {
+				timeout = "10000"
+			}
+			client := answering(t, c.handler, "UNIFI_TIMEOUT_MS", timeout)
 			check := func(what string, err error, want bool) {
 				t.Helper()
 				var e *unifi.Error

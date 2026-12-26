@@ -124,7 +124,7 @@ Only the first change is previewed. A tool that would do more afterwards, such a
 Configuration objects such as networks, WLANs, firewall rules, port forwards and routes are managed with one `unifi_save_*` tool each:
 
 - **Without `id`** it **creates** a new object. Sensible defaults fill in anything not given.
-- **With `id`** it **updates** that object, changing **only the fields you pass**. Everything else stays as it is. In traffic rules and routes, `client_macs` replaces the rule's clients and keeps its networks, and `network_ids` the other way round. To drop one kind, pass an empty list for it along with the other list. Empty lists on their own are refused: to apply a rule to everyone, pass `all_clients: true`.
+- **With `id`** it **updates** that object, changing **only the fields you pass**. Everything else stays as it is. In traffic rules and routes, `client_macs` replaces the rule's clients and keeps its networks, and `network_ids` the other way round. To drop one kind, pass an empty list for it along with the other list. So to narrow a rule from a network to one client, pass the client and `network_ids: []`. Empty lists on their own are refused: to apply a rule to everyone, pass `all_clients: true`.
 
 So *"turn off the guest WiFi"* becomes `unifi_save_wlan {id: "…", enabled: false}`, and the SSID's password, VLAN and other settings stay untouched.
 

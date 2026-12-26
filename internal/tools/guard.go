@@ -65,6 +65,9 @@ func (c *Context) guardWrites(d *Def) *writeGuard {
 		if dryRun {
 			call.SetDryRun()
 		}
+		if g, ok := ctx.Value(guardKey{}).(*guardedCall); (!ok || !g.read) && unifi.HasRedacted(a.o) {
+			return nil, errorf("The arguments contain [redacted], which stands for a secret that was hidden from you. Saving it would replace the real value: leave that field out to keep it, or ask the user for the value.")
+		}
 		out, err := handler(ctx, a)
 		if !dryRun {
 			return out, err

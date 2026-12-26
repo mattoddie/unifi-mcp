@@ -690,8 +690,10 @@ func (c *Client) parse(res *response, method, path string) (any, error) {
 			return nil, &Error{Message: fmt.Sprintf("%s %s was redirected (HTTP %d) to %s; check UNIFI_URL and UNIFI_CONTROLLER_TYPE", method, path, res.status, location), Status: res.status}
 		}
 		detail, ok := apiMsg.(string)
-		if !ok {
-			detail = sliceUTF16(text, 300)
+		if ok {
+			detail = redactString(detail, urlDefault)
+		} else {
+			detail = sliceUTF16(redactString(text, urlDefault), 300) // hidden first, so a cut can't leave half a secret
 		}
 		hint := ""
 		switch {
@@ -700,22 +702,28 @@ func (c *Client) parse(res *response, method, path string) (any, error) {
 		case res.status == 404:
 			hint = " (endpoint not found; it may not exist on this Network application version)"
 		}
-		return nil, &Error{Message: fmt.Sprintf("%s %s failed with HTTP %d: %s%s", method, path, res.status, detail, hint), Status: res.status, unsure: res.status >= 502 && res.status <= 504}
+		return nil, &Error{Message: fmt.Sprintf("%s %s failed with HTTP %d: %s%s", method, path, res.status, detail, hint), Status: res.status, unsure: gaveUp(res.status)}
 	}
 	if ojson.IsUndefined(parsed) {
 		if text == "" {
 			return ojson.Undefined, nil
 		}
-		return nil, &Error{Message: fmt.Sprintf("%s %s returned a non-JSON response: %s", method, path, sliceUTF16(text, 200)), Status: res.status, unsure: true}
+		return nil, &Error{Message: fmt.Sprintf("%s %s returned a non-JSON response: %s", method, path, sliceUTF16(redactString(text, urlDefault), 200)), Status: res.status, unsure: true}
 	}
 	if rc, _ := ojson.Get(parsed, "meta", "rc").(string); rc == "error" {
 		msg := ojson.Coalesce(ojson.Get(parsed, "meta", "msg"), "unknown error")
-		return nil, &Error{Message: fmt.Sprintf("%s %s failed: %s", method, path, ojson.String(msg)), Status: res.status}
+		return nil, &Error{Message: fmt.Sprintf("%s %s failed: %s", method, path, redactString(ojson.String(msg), urlDefault)), Status: res.status}
 	}
 	if o, ok := ojson.AsObj(parsed); ok && o.Has("meta") && o.Has("data") {
 		return o.Get("data"), nil
 	}
 	return parsed, nil
+}
+
+// gaveUp reports whether status means that something between here and the controller stopped
+// waiting for its answer: a timeout, or a proxy's gateway errors (520 to 524 are Cloudflare's).
+func gaveUp(status int) bool {
+	return status == 408 || status == 499 || (status >= 502 && status <= 504) || (status >= 520 && status <= 524)
 }
 
 // sliceUTF16 is JavaScript's text.slice(0, n), counting UTF-16 code units.

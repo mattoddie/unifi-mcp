@@ -226,6 +226,11 @@ func registerRouting(c *Context) {
 			)
 			if id != "" {
 				merged := ojson.Spread(current, patch, a.Get("extra"))
+				if setsTargets(a, targets) {
+					if err := checkTargets(merged); err != nil {
+						return nil, err
+					}
+				}
 				// Refuse an update that turns a route into one sending every client's internet
 				// traffic elsewhere, but leave alone routes that were already set up that way.
 				if internetToAllClients(merged) && !internetToAllClients(current) {
@@ -256,6 +261,9 @@ func registerRouting(c *Context) {
 			), patch, a.Get("extra"))
 			if internetToAllClients(body) {
 				return nil, errInternetTargets
+			}
+			if err := checkTargets(body); err != nil {
+				return nil, err
 			}
 			created, err := client.V2(ctx, "POST", s, "trafficroutes", body)
 			if err != nil {
@@ -288,10 +296,5 @@ func internetToAllClients(route any) bool {
 	if !ojson.StrictEq(ojson.Get(route, "matching_target"), "INTERNET") {
 		return false
 	}
-	for _, t := range arr(ojson.Get(route, "target_devices")) {
-		if !ojson.StrictEq(ojson.Get(t, "type"), "ALL_CLIENTS") {
-			return false
-		}
-	}
-	return true
+	return appliesToAll(route)
 }

@@ -3,6 +3,7 @@ package tools
 import (
 	"context"
 	"fmt"
+	"slices"
 	"sort"
 	"strings"
 
@@ -34,10 +35,13 @@ func targetDevices(a Args, current *Obj) (any, error) {
 	}
 	clientMacs, networkIDs := a.Arr("client_macs"), a.Arr("network_ids")
 	if clientMacs == nil && networkIDs == nil {
+		if a.Has("all_clients") && !setsTargets(a, U) && appliesToAll(current) {
+			return nil, errorf("all_clients is false, but no targets are named: give the clients or networks in client_macs or network_ids")
+		}
 		return U, nil
 	}
 	if len(clientMacs) == 0 && len(networkIDs) == 0 {
-		return nil, errorf("client_macs/network_ids is empty, which would leave no targets: name the clients or networks, or pass all_clients: true to apply it to everyone")
+		return nil, errorf("client_macs/network_ids is empty: name the clients or networks it should apply to, or pass all_clients: true to apply it to everyone")
 	}
 	kept := func(kind string) []any {
 		return ojson.Filter(arr(current.Get("target_devices")), func(t any) bool { return ojson.StrictEq(ojson.Get(t, "type"), kind) })
@@ -60,6 +64,39 @@ func targetDevices(a Args, current *Obj) (any, error) {
 		targets = append(targets, ojson.New("type", "NETWORK", "network_id", n))
 	}
 	return targets, nil
+}
+
+// appliesToAll reports whether a traffic rule or route reaches every client. No targets counts:
+// there is no telling how the controller reads that. So does nil, a rule that is being created.
+func appliesToAll(rule any) bool {
+	targets := arr(ojson.Get(rule, "target_devices"))
+	return len(targets) == 0 || slices.ContainsFunc(targets, func(t any) bool { return ojson.StrictEq(ojson.Get(t, "type"), "ALL_CLIENTS") })
+}
+
+// checkTargets refuses to save a traffic rule or route whose new targets name nobody.
+func checkTargets(rule *Obj) error {
+	targets := arr(rule.Get("target_devices"))
+	if len(targets) == 0 {
+		return errorf("target_devices is empty: name the clients or networks, or pass all_clients: true to apply it to everyone")
+	}
+	for _, t := range targets {
+		o, ok := ojson.AsObj(t)
+		if !ok {
+			return errorf("each entry of target_devices must be an object, such as {type: 'CLIENT', client_mac: '...'}")
+		}
+		for kind, field := range map[string]string{"CLIENT": "client_mac", "NETWORK": "network_id"} {
+			if v, _ := o.Get(field).(string); ojson.StrictEq(o.Get("type"), kind) && strings.TrimSpace(v) == "" {
+				return fmt.Errorf("a %s target has no %s: name the clients or networks, or pass all_clients: true to apply it to everyone", kind, field)
+			}
+		}
+	}
+	return nil
+}
+
+// setsTargets reports whether a call gives a traffic rule or route new targets.
+func setsTargets(a Args, targets any) bool {
+	extra, ok := ojson.AsObj(a.Get("extra"))
+	return !ojson.IsUndefined(targets) || (ok && extra.Has("target_devices"))
 }
 
 func targetArgs() []Prop {
@@ -1158,6 +1195,11 @@ func registerFirewall(c *Context) {
 
 			if current != nil {
 				merged := ojson.Spread(current, patch, a.Get("extra"))
+				if setsTargets(a, targets) {
+					if err := checkTargets(merged); err != nil {
+						return nil, err
+					}
+				}
 				e, err := enc(id)
 				if err != nil {
 					return nil, err
@@ -1185,6 +1227,9 @@ func registerFirewall(c *Context) {
 				"bandwidth_limit", ojson.New("enabled", false, "download_limit_kbps", 1024.0, "upload_limit_kbps", 1024.0),
 				"schedule", ojson.New("mode", "ALWAYS", "repeat_on_days", []any{}, "time_all_day", false),
 			), patch, a.Get("extra"))
+			if err := checkTargets(body); err != nil {
+				return nil, err
+			}
 			saved, err := v2Save(ctx, client, s, "trafficrules", "", body)
 			if err != nil {
 				return nil, trafficRuleError(err)
