@@ -157,6 +157,8 @@ The docs are also published at **[mcp.mattoddie.dev/unifi/docs](https://mcp.matt
 | 🩹 [Troubleshooting](docs/troubleshooting.md) | Common errors and how to fix them |
 | 🛠️ [Development](docs/development.md) | Architecture, adding a tool, testing |
 
+**See it in use:** [My TV tried to dodge my UniFi DNS](https://mattoddie.dev/homelab/unifi-force-local-dns/) follows unifi-mcp as it finds devices skipping the network's DNS and brings them back in line. Starting from scratch? [Set up an isolated lab VLAN in UniFi](https://mattoddie.dev/homelab/unifi-lab-network/).
+
 ## Contributing
 
 Contributions are very welcome, whether that's bug reports, compatibility reports from your hardware, docs or new tools. Read the [contributing guide](CONTRIBUTING.md) to get started, and please follow the [code of conduct](CODE_OF_CONDUCT.md). To report a vulnerability, see the [security policy](SECURITY.md). Please don't open a public issue for one.
