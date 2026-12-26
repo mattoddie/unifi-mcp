@@ -133,6 +133,9 @@ func (l *auditLog) record(tool string, raw json.RawMessage, state *guardedCall, 
 			args = parsed
 		}
 	}
+	if tool == rawTool {
+		args = rawAuditArgs(args)
+	}
 	requests := []any{}
 	for _, r := range call.Sent() {
 		requests = append(requests, ojson.New("method", r.Method, "path", r.Path, "status", ojson.If(r.Status != 0, float64(r.Status), nil)))
@@ -155,7 +158,7 @@ func (l *auditLog) record(tool string, raw json.RawMessage, state *guardedCall, 
 				msg = strings.TrimPrefix(t.Text, "Error: ")
 			}
 		}
-		entry.Set("outcome", "error").Set("error", msg)
+		entry.Set("outcome", "error").Set("error", unifi.RedactSecrets(msg))
 	case state.confirmation == "asked":
 		entry.Set("outcome", "asked_user")
 	case state.confirmation == "declined":

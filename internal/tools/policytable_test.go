@@ -145,8 +145,10 @@ func TestAclRules(t *testing.T) {
 
 func TestAclCreateReadsBackEmptyResponse(t *testing.T) {
 	env := policyEnv(t)
-	env.mock.On("POST", `^/v2/api/site/default/acl-rules$`, fixed(200, ojson.New()))
-	env.mock.Seed("v2", "acl-rules", `[{"_id":"acl9","name":"Block printer","action":"BLOCK","acl_index":1,"mac_acl_network_id":"n2"}]`)
+	env.mock.On("POST", `^/v2/api/site/default/acl-rules$`, func(any, []string, url.Values) (int, any) {
+		env.mock.On("GET", `^/v2/api/site/default/acl-rules$`, fixed(200, js(`[{"_id":"acl9","name":"Block printer","action":"BLOCK","acl_index":1,"mac_acl_network_id":"n2"}]`)))
+		return 200, ojson.New()
+	})
 	res := env.call("unifi_save_acl_rule", `{"name":"Block printer","action":"BLOCK","network_id":"n2"}`)
 	eq(t, "id", get(res, "id"), "acl9")
 }

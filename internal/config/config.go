@@ -197,7 +197,8 @@ func positiveInt(name, v string, fallback int) (int, error) {
 		return fallback, nil
 	}
 	n, ok := ojson.ParseInt(v)
-	if !ok || n <= 0 || n > 1<<53 {
+	// ParseInt stops at the first other character, which would read 30s as 30.
+	if !ok || strings.Trim(v, "0123456789") != "" || n <= 0 || n > 1<<53 {
 		return 0, fmt.Errorf(`%s must be a positive integer, got "%s"`, name, v)
 	}
 	return int(n), nil

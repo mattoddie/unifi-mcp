@@ -1225,8 +1225,8 @@ Create a traffic rule (action and matching_target required) or update one by id.
 | `action` | `"BLOCK"` \| `"ALLOW"` |  | What to do with matching traffic (required on create) |
 | `matching_target` | `"INTERNET"` \| `"DOMAIN"` \| `"APP"` \| `"APP_CATEGORY"` \| `"IP"` \| `"REGION"` |  | What the rule matches (required on create) |
 | `all_clients` | boolean |  | Apply to all clients (default on create when no clients/networks are given) |
-| `client_macs` | string[] |  | Apply to these client MAC addresses |
-| `network_ids` | string[] |  | Apply to all clients on these network IDs (see unifi_list_networks) |
+| `client_macs` | string[] |  | Apply to these client MAC addresses (on update, replaces the clients and keeps the networks) |
+| `network_ids` | string[] |  | Apply to all clients on these network IDs, see unifi_list_networks (on update, replaces the networks and keeps the clients) |
 | `domains` | string[] |  | Domains, e.g. ['example.com'] (matching_target=DOMAIN) |
 | `ip_addresses` | string[] |  | IPs or CIDRs (matching_target=IP) |
 | `app_ids` | integer[] |  | DPI application IDs (matching_target=APP) |
@@ -1544,8 +1544,8 @@ Create a traffic route (description, matching_target and network_id required) or
 | `matching_target` | `"DOMAIN"` \| `"IP"` \| `"REGION"` \| `"INTERNET"` |  | What the route matches (required on create) |
 | `network_id` | string |  | Network ID to route through (WAN or VPN client) |
 | `all_clients` | boolean |  | Apply to all clients (default on create when no clients/networks are given) |
-| `client_macs` | string[] |  | Apply to these client MAC addresses |
-| `network_ids` | string[] |  | Apply to all clients on these network IDs (see unifi_list_networks) |
+| `client_macs` | string[] |  | Apply to these client MAC addresses (on update, replaces the clients and keeps the networks) |
+| `network_ids` | string[] |  | Apply to all clients on these network IDs, see unifi_list_networks (on update, replaces the networks and keeps the clients) |
 | `domains` | string[] |  | Domains (matching_target=DOMAIN) |
 | `ip_addresses` | string[] |  | IPs or CIDRs (matching_target=IP) |
 | `regions` | string[] |  | ISO country codes (matching_target=REGION) |
@@ -2235,7 +2235,7 @@ Get site-wide settings. Each setting is an object identified by `key`, e.g. mgmt
 
 🟠 write · destructive
 
-Change fields of one site setting object (see unifi_get_site_settings for keys and current field names). Only the given fields change. Examples: key=mgmt {led_enabled:false} or {auto_upgrade:true, auto_upgrade_hour:3}; key=rsyslogd {enabled:true, ip:'10.0.0.5', port:514}; key=ntp {ntp_server_1:'pool.ntp.org'}; key=snmp {enabled:true, community:'...'} (SNMPv3: enabledV3, username, x_password); key=mdns {mode:'auto'} (all, auto or custom); key=super_mgmt {autobackup_enabled:true, autobackup_cron_expr:'0 3 * * 1', autobackup_max_files:7}.
+Change fields of one site setting object (see unifi_get_site_settings for keys and current field names). Only the given fields change. Examples: key=mgmt {led_enabled:false} or {auto_upgrade:true, auto_upgrade_hour:3}; key=rsyslogd {enabled:true, ip:'10.0.0.5', port:514}; key=ntp {ntp_server_1:'pool.ntp.org'}; key=snmp {enabled:true, community:'...'} (SNMPv3: enabledV3, username, x_password); key=mdns {mode:'auto'} (all, auto or custom); key=super_mgmt {autobackup_enabled:true, autobackup_cron_expr:'0 3 * * 1', autobackup_max_files:7} (lowering autobackup_max_files deletes the oldest backups, so it needs UNIFI_ALLOW_DELETES=true).
 
 | Argument | Type | Required | Description |
 |---|---|---|---|
@@ -2391,7 +2391,7 @@ Call any UniFi Network API endpoint directly, for anything the other tools don't
 | `method` | `"GET"` \| `"POST"` \| `"PUT"` \| `"DELETE"` \| `"PATCH"` |  | HTTP method (default GET) |
 | `path` | string | yes | Path relative to the Network application, starting with / (no '..' segments or query string) |
 | `query` | object |  | Query string parameters |
-| `body` | any |  | JSON request body |
+| `body` | any |  | JSON request body: an object or a list, not a string of JSON |
 
 ## Prompts
 

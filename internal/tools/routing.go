@@ -201,7 +201,14 @@ func registerRouting(c *Context) {
 			}
 			s := c.site(a)
 			id := a.Str("id")
-			targets, err := targetDevices(a)
+			var current *Obj
+			var err error
+			if id != "" {
+				if current, err = v2Get(ctx, client, s, "trafficroutes", id); err != nil {
+					return nil, err
+				}
+			}
+			targets, err := targetDevices(a, current)
 			if err != nil {
 				return nil, err
 			}
@@ -218,10 +225,6 @@ func registerRouting(c *Context) {
 				"next_hop", a.Get("next_hop"),
 			)
 			if id != "" {
-				current, err := v2Get(ctx, client, s, "trafficroutes", id)
-				if err != nil {
-					return nil, err
-				}
 				merged := ojson.Spread(current, patch, a.Get("extra"))
 				// Refuse an update that turns a route into one sending every client's internet
 				// traffic elsewhere, but leave alone routes that were already set up that way.
@@ -241,9 +244,6 @@ func registerRouting(c *Context) {
 			if !a.Truthy("description") || !a.Truthy("matching_target") || !a.Truthy("network_id") {
 				return nil, errorf("description, matching_target and network_id are required to create a traffic route")
 			}
-			if internetToAllClients(patch) {
-				return nil, errInternetTargets
-			}
 			body := ojson.Spread(ojson.New(
 				"enabled", true,
 				"domains", []any{},
@@ -254,6 +254,9 @@ func registerRouting(c *Context) {
 				"next_hop", "",
 				"target_devices", []any{ojson.New("type", "ALL_CLIENTS")},
 			), patch, a.Get("extra"))
+			if internetToAllClients(body) {
+				return nil, errInternetTargets
+			}
 			created, err := client.V2(ctx, "POST", s, "trafficroutes", body)
 			if err != nil {
 				return nil, err

@@ -16,6 +16,27 @@ For unifi-mcp, the "public API" is the set of tool names, their arguments and th
 - `unifi_forget_device` and `unifi_delete_backup` check that the device or backup exists first, in dry runs too.
 - The website and docs moved to [mcp.mattoddie.dev/unifi](https://mcp.mattoddie.dev/unifi/), next to the other MCP servers. The old address, unifi-mcp.mattoddie.dev, redirects there.
 
+### Fixed
+
+- `unifi_save_traffic_rule` and `unifi_save_traffic_route` applied a rule to every client when given an empty `client_macs` or `network_ids`. Empty lists are now refused unless you pass `all_clients: true`. Updating only the clients of a rule also dropped its networks, and the other way round; the other kind is now kept.
+- `unifi_save_traffic_route` could create a route that sends every client's internet traffic elsewhere when `extra` changed the target. The check now covers `extra` too.
+- `unifi_archive_alarms` archived every alarm when given an empty `id`. It now refuses.
+- A site name that matched one site's short name and another's display name could pick the wrong site in `unifi_move_device` and the zone and policy order tools. The short name or ID now wins, and a display name shared by several sites is refused.
+- When a change was sent but no usable answer came back (a timeout, a dropped connection, a 502, 503 or 504), the error now says the change may have been made, so it isn't blindly repeated.
+- `unifi_create_vouchers` reported a failure when the vouchers were created but their codes couldn't be read back. It now says they were created and where to find the codes.
+- `unifi_update_threat_management` says which part was changed when the second of its two changes fails.
+- `unifi_list_events` returned an empty list when the logs couldn't be read. It now reports the error, says when one of the two logs is missing, and says when there may be more events than it read.
+- `unifi_save_acl_rule` could return an older rule with the same name instead of the one it created.
+- A dry run of `unifi_delete_hotspot_operator` for an operator that doesn't exist now says so.
+- `UNIFI_TIMEOUT_MS` and `MCP_HTTP_PORT` accept only digits. `30s` was read as 30 milliseconds, and `30,000` as 30. The server now refuses to start with such a value.
+- The tool list sizes in the docs were too low.
+
+### Security
+
+- Some secrets weren't hidden in tool output, dry-run previews and the audit log: OpenVPN client configurations (`openvpn_configuration`), secrets given as numbers or nested in objects, fields such as `pass`, `apiKey` and `preSharedKey`, raw request bodies sent as text, and tokens and passwords in web addresses, such as a dynamic DNS server or a webhook. They are now `[redacted]`. **If you use `UNIFI_AUDIT_LOG`, check your existing log files for secrets**, delete or restrict those that have any, and consider changing the secrets.
+- With `UNIFI_ALLOW_DELETES` off, the raw API tool could be made to send a delete command by putting `cmd` in a list or sending the body as text. Classic `cmd/` requests are now refused unless the command can be read, and a body sent as text is refused for every request that isn't a `GET`.
+- With `UNIFI_ALLOW_DELETES` off, lowering `autobackup_max_files` could still delete old backups. `unifi_update_site_settings` and the raw API tool now refuse that, and refuse to set it when the current value can't be read.
+
 ## [0.10.6] - 2026-12-19
 
 A patch release that makes the history tools work on Network 11, which moved history to a new statistics engine. No tool or argument names change. unifi-mcp still has 148 tools (60 read, 59 write and 29 delete) and 5 prompts.

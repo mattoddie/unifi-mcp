@@ -2,6 +2,8 @@ package unifi_test
 
 import (
 	"context"
+	"errors"
+	"io"
 	"net/http"
 	"net/http/httptest"
 	"net/http/httputil"
@@ -458,5 +460,102 @@ func TestOversizedResponseIsRefused(t *testing.T) {
 	c := newClient(t, map[string]string{"UNIFI_URL": m.URL, "UNIFI_API_KEY": "key123"})
 	if _, err := c.SiteGet(ctx, "default", "stat/huge", nil); err == nil || !strings.Contains(err.Error(), "larger than 64 MiB") {
 		t.Errorf("huge: %v", err)
+	}
+}
+
+// answering is a client for a controller that answers logins and GETs, and leaves changes to handler.
+func answering(t *testing.T, handler http.HandlerFunc, extra ...string) *unifi.Client {
+	t.Helper()
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		if r.URL.Path == "/" || r.URL.Path == "/api/login" {
+			http.SetCookie(w, &http.Cookie{Name: "unifises", Value: "s"})
+			return
+		}
+		handler(w, r)
+	}))
+	t.Cleanup(srv.Close)
+	return newClient(t, userEnv(srv.URL, append([]string{"UNIFI_CONTROLLER_TYPE", "legacy"}, extra...)...))
+}
+
+func cutOff(w http.ResponseWriter, _ *http.Request) {
+	w.Header().Set("Content-Length", "500")
+	_, _ = w.Write([]byte(`{"meta"`))
+}
+
+func hangUp(w http.ResponseWriter, _ *http.Request) {
+	conn, _, _ := w.(http.Hijacker).Hijack()
+	conn.Close()
+}
+
+func answer(status int, body string) http.HandlerFunc {
+	return func(w http.ResponseWriter, _ *http.Request) {
+		w.WriteHeader(status)
+		_, _ = w.Write([]byte(body))
+	}
+}
+
+func slow(_ http.ResponseWriter, r *http.Request) {
+	_, _ = io.Copy(io.Discard, r.Body) // so the server notices the client giving up
+	select {
+	case <-r.Context().Done():
+	case <-time.After(5 * time.Second):
+	}
+}
+
+const mayHaveBeenMade = "The change may have been made all the same"
+
+func TestUnansweredChangesSayTheyMayHaveBeenMade(t *testing.T) {
+	for _, c := range []struct {
+		name    string
+		handler http.HandlerFunc
+		unsure  bool
+	}{
+		{"timeout", slow, true},
+		{"dropped connection", hangUp, true},
+		{"answer cut off", cutOff, true},
+		{"answer isn't JSON", answer(200, "<html>"), true},
+		{"502", answer(502, `{"message":"Bad Gateway"}`), true},
+		{"503", answer(503, "busy"), true},
+		{"504", answer(504, "<html>"), true},
+		{"400", answer(400, `{"meta":{"rc":"error","msg":"api.err.Invalid"}}`), false},
+		{"500", answer(500, `{"message":"boom"}`), false},
+		{"refused in a 200", answer(200, `{"meta":{"rc":"error","msg":"api.err.Invalid"},"data":[]}`), false},
+	} {
+		t.Run(c.name, func(t *testing.T) {
+			client := answering(t, c.handler, "UNIFI_TIMEOUT_MS", "300")
+			check := func(what string, err error, want bool) {
+				t.Helper()
+				var e *unifi.Error
+				if !errors.As(err, &e) {
+					t.Fatalf("%s: %T %v", what, err, err)
+				}
+				if strings.Contains(err.Error(), mayHaveBeenMade) != want {
+					t.Errorf("%s: %v", what, err)
+				}
+			}
+			_, err := client.SitePut(ctx, "default", "rest/wlanconf/w1", ojson.New("name", "a"))
+			check("PUT", err, c.unsure)
+			_, err = client.SiteGet(ctx, "default", "rest/wlanconf", nil)
+			check("GET", err, false)
+			_, err = client.SitePostRead(ctx, "default", "stat/event", ojson.New())
+			check("POST read", err, false)
+		})
+	}
+}
+
+func TestChangesThatWereNeverSentCarryNoWarning(t *testing.T) {
+	srv := httptest.NewServer(http.NotFoundHandler())
+	srv.Close()
+	refused := newClient(t, map[string]string{"UNIFI_URL": srv.URL, "UNIFI_API_KEY": "k", "UNIFI_CONTROLLER_TYPE": "unifi-os"})
+	_, err := refused.SitePut(ctx, "default", "rest/wlanconf/w1", ojson.New("name", "a"))
+	if err == nil || strings.Contains(err.Error(), mayHaveBeenMade) {
+		t.Errorf("refused connection: %v", err)
+	}
+
+	login := httptest.NewServer(http.HandlerFunc(hangUp))
+	defer login.Close()
+	_, err = newClient(t, userEnv(login.URL, "UNIFI_CONTROLLER_TYPE", "legacy")).SitePut(ctx, "default", "rest/wlanconf/w1", ojson.New("name", "a"))
+	if err == nil || strings.Contains(err.Error(), mayHaveBeenMade) {
+		t.Errorf("failed login: %v", err)
 	}
 }

@@ -3,6 +3,7 @@ package unifi_test
 import (
 	"errors"
 	"net/url"
+	"strings"
 	"testing"
 
 	"github.com/mattoddie/unifi-mcp/internal/ojson"
@@ -121,5 +122,21 @@ func TestDiff(t *testing.T) {
 	got, _ = ojson.Stringify(unifi.Diff(current, ojson.MustParse(`{"name":"Home"}`)))
 	if got != `{}` {
 		t.Errorf("partial diff %s", got)
+	}
+}
+
+func TestDiffRedactsInsideSecretFields(t *testing.T) {
+	got := jsonOf(unifi.Diff(
+		ojson.MustParse(`{"x_secret":{"value":"old1","n":1},"tokens":["old2"],"webhooks":[{"url":"https://h.example/old3"}],"same_token":{"v":"old4"},"name":"a"}`),
+		ojson.MustParse(`{"x_secret":{"value":"new1","n":1},"tokens":["new2"],"webhooks":[{"url":"https://h.example/new3"}],"same_token":{"v":"old4"},"name":"b"}`)))
+	for _, leak := range []string{"old1", "new1", "old2", "new2", "old3", "new3", "old4", "same_token"} {
+		if strings.Contains(got, leak) {
+			t.Errorf("%s in %s", leak, got)
+		}
+	}
+	for _, want := range []string{`"x_secret":{"from":"[redacted]","to":"[redacted]"}`, `"name":{"from":"a","to":"b"}`, "webhooks"} {
+		if !strings.Contains(got, want) {
+			t.Errorf("no %s in %s", want, got)
+		}
 	}
 }

@@ -194,6 +194,17 @@ func sortDesc(list []any, fallback float64, fields ...string) {
 	ojson.SortStable(list, func(x, y any) float64 { return val(y) - val(x) })
 }
 
+// moreEvents is the note on an event list cut off by the number requested.
+const moreEvents = "There may be more events than were read, so total isn't the full number: raise limit or shorten hours."
+
+// withNote adds a note to a list result, unless it is Undefined.
+func withNote(res *Obj, note any) *Obj {
+	if !ojson.IsUndefined(note) {
+		res.Set("note", note)
+	}
+	return res
+}
+
 func registerMonitoring(c *Context) {
 	client := c.Client
 	recent := func(search ...string) listing { return listing{Search: search, Limit: 100} }
@@ -211,33 +222,60 @@ func registerMonitoring(c *Context) {
 			s := c.site(a)
 			hours := a.NumOr("hours", 24)
 			limit := eventList.fetch(a)
+			var legacyErr error
 			var legacyError any = U
 			res, err := client.SitePostRead(ctx, s, "stat/event", ojson.New("within", math.Ceil(hours), "_limit", limit, "_sort", "-time"))
 			if err != nil {
-				legacyError = err.Error()
+				legacyErr, legacyError = err, err.Error()
 			} else if events := arr(res); len(events) > 0 {
-				return eventList.result(a, events, func(e *Obj) any {
+				return withNote(eventList.result(a, events, func(e *Obj) any {
 					return unifi.Compact("time", ojson.Coalesce(unifi.IsoTime(e.Get("time")), e.Get("datetime")), "key", e.Get("key"), "subsystem", e.Get("subsystem"), "message", e.Get("msg"))
-				}, nil), nil
+				}, nil), ojson.If(float64(len(events)) >= limit, moreEvents, U)), nil
 			}
 			end := nowMs()
 			start := end - hours*3600000
 			var entries []any
+			var notes []string
+			var failed []error
+			more, missing := false, 0
 			for _, cls := range []string{"device-alert", "client-alert"} {
 				r, err := client.V2PostRead(ctx, s, "system-log/"+cls, systemLogPayload(cls, start, end, 0, limit))
 				if err != nil {
+					failed = append(failed, err)
+					if httpStatus(err) == 404 {
+						missing++
+					}
+					notes = append(notes, fmt.Sprintf("The %s entries are missing, because that log couldn't be read: %v.", cls, err))
 					continue
 				}
-				entries = append(entries, logEntries(r)...)
+				got := logEntries(r)
+				total, known := ojson.Num(ojson.Coalesce(ojson.Get(r, "total_element_count"), ojson.Get(r, "totalElementCount")))
+				if (known && total > float64(len(got))) || (!known && float64(len(got)) >= limit) {
+					more = true
+				}
+				entries = append(entries, got...)
+			}
+			if len(failed) == 2 {
+				if legacyErr != nil {
+					failed = append([]error{legacyErr}, failed...)
+				}
+				// A version without the v2 log (404) whose classic log answered has no events.
+				if legacyErr != nil || missing < 2 {
+					return nil, fmt.Errorf("The events couldn't be read: %w", errors.Join(failed...))
+				}
+				notes = nil
+			}
+			if more {
+				notes = append(notes, moreEvents)
 			}
 			if entries == nil {
 				entries = []any{}
 			}
 			sortDesc(entries, 0, "timestamp")
-			return ojson.New(
+			return withNote(ojson.New(
 				"source", "v2 system-log (device-alert, client-alert)",
 				"legacy_error", legacyError,
-			).Assign(eventList.result(a, entries, func(e *Obj) any { return summarizeLogEntry(e) }, nil)), nil
+			).Assign(eventList.result(a, entries, func(e *Obj) any { return summarizeLogEntry(e) }, nil)), ojson.If(len(notes) > 0, strings.Join(notes, " "), U)), nil
 		},
 	})
 
@@ -287,6 +325,9 @@ func registerMonitoring(c *Context) {
 		Input: props(siteArg(), P("id", Str().Opt().D("Alarm ID; omit to archive all alarms"))),
 		Handler: func(ctx context.Context, a Args) (any, error) {
 			var err error
+			if a.Has("id") && !a.Truthy("id") {
+				return nil, errorf("id is empty: pass an alarm ID, or leave id out to archive all alarms")
+			}
 			if a.Truthy("id") {
 				_, err = client.Cmd(ctx, c.site(a), "evtmgr", "archive-alarm", ojson.New("_id", a.Get("id")))
 			} else {
