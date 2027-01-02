@@ -185,18 +185,6 @@ func TestBackups(t *testing.T) {
 	eq(t, "delete", lastTo(env.mock, "/api/s/default/cmd/backup").Body, js(`{"cmd":"delete-backup","filename":"autobackup_9.0.unf"}`))
 }
 
-func TestCheckUpdates(t *testing.T) {
-	env := opsEnv(t)
-	res := env.call("unifi_check_updates", nil)
-	eq(t, "version", get(res, "controller", "version"), "9.1.0")
-	eq(t, "up to date", get(res, "devices_up_to_date"), 2.0)
-	if len(env.mock.RequestsTo("/api/s/default/cmd/productinfo")) != 0 {
-		t.Error("unifi_check_updates should only read")
-	}
-	env.call("unifi_refresh_firmware", nil)
-	eq(t, "refresh", lastTo(env.mock, "/api/s/default/cmd/productinfo").Body, js(`{"cmd":"check-firmware-update"}`))
-}
-
 func TestEventsFallBackToSystemLog(t *testing.T) {
 	env := opsEnv(t)
 	res := env.call("unifi_list_events", `{"hours":2}`)

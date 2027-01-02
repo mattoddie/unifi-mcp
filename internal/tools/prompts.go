@@ -84,7 +84,7 @@ Report findings as High / Medium / Low with the reason and a specific remediatio
 		args:        []*mcp.PromptArgument{promptSiteArg()},
 		text: func(a map[string]string) string {
 			return `Review firmware on my UniFi network.` + onSite(a) + `
-1. unifi_check_updates: controller version and devices with upgrades.
+1. unifi_check_updates: UniFi OS, applications and devices with upgrades. Say so if a status is unknown.
 2. unifi_list_devices: model, current firmware, uptime and client count for each device needing an update.
 Propose an upgrade plan that minimises disruption: access points first (one at a time where they overlap), then switches from the edge inwards, gateway last; note which upgrades will drop clients. Don't start any upgrade unless I confirm.`
 		},

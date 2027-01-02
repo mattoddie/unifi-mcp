@@ -389,7 +389,7 @@ func registerAdmin(c *Context) {
 
 	c.add(Def{
 		Toolset: "admin", Name: "unifi_check_updates", Title: "Check for updates",
-		Description: "Check for updates in one call: the latest Network application version the controller knows of (controller), the devices with a firmware upgrade (current and available version) and how many are up to date.",
+		Description: "Check for updates in one call: UniFi OS, the Network application, the console's other applications, and the devices with a firmware upgrade (current and available version), with how many are up to date. A status of unknown means the check failed, not that there is no update: tell the user the reason.",
 		Hints: []Hint{
 			seeTool("unifi_refresh_firmware", "To make the controller re-check Ubiquiti's servers for device firmware first, run unifi_refresh_firmware."),
 			seeTool("unifi_get_firmware_status", "For every device's firmware use unifi_get_firmware_status."),
@@ -397,20 +397,12 @@ func registerAdmin(c *Context) {
 		Input: props(siteArg()),
 		Handler: func(ctx context.Context, a Args) (any, error) {
 			s := c.site(a)
-			latest, err := client.SiteGet(ctx, s, "stat/fwupdate/latest-version", nil)
-			if err != nil {
-				latest = []any{ojson.New("error", err.Error())}
-			}
 			res, err := client.SiteGet(ctx, s, "stat/device", nil)
 			if err != nil {
 				return nil, err
 			}
 			devices := arr(res)
-			var controller any = U
-			if l := first(latest); ojson.Truthy(l) {
-				controller = unifi.RedactSecrets(l)
-			}
-			upToDate := 0
+			current := 0
 			withUpdates := []any{}
 			for _, d := range devices {
 				if ojson.Truthy(ojson.Get(d, "upgradable")) {
@@ -421,11 +413,24 @@ func registerAdmin(c *Context) {
 						"current", ojson.Get(d, "version"),
 						"available", ojson.Get(d, "upgrade_to_firmware"),
 					))
-				} else {
-					upToDate++
+				} else if !consoleDevice(client, d) { // the console is under unifi_os
+					current++
 				}
 			}
-			return ojson.New("controller", controller, "devices_with_updates", withUpdates, "devices_up_to_date", upToDate), nil
+			out := ojson.New()
+			if client.IsUnifiOS() {
+				unifiOS, network, others := consoleUpdates(ctx, client)
+				if ojson.StrictEq(network.Get("status"), updateUnknown) {
+					// Before Network 11 the application can still know of an update.
+					if n := networkUpdate(ctx, client, s); ojson.StrictEq(n.Get("status"), updateAvailable) {
+						network = n
+					}
+				}
+				out.Set("unifi_os", unifiOS).Set("network_application", network).Set("other_applications", others)
+			} else {
+				out.Set("network_application", networkUpdate(ctx, client, s))
+			}
+			return out.Assign(ojson.New("devices_with_updates", withUpdates, "devices_up_to_date", current)), nil
 		},
 	})
 }

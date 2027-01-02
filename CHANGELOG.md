@@ -6,6 +6,16 @@ For unifi-mcp, the "public API" is the set of tool names, their arguments and th
 
 ## [Unreleased]
 
+### Changed
+
+- `unifi_check_updates` returns `unifi_os`, `network_application` and `other_applications` in place of `controller`, each with a `status` of `update_available`, `up_to_date` or `unknown`. To get them it reads two addresses on the UniFi OS console outside the Network application, `/api/info` and `/api/controllers`, and keeps only names, versions and release channels. The raw API tool still can't reach anything outside the Network application.
+
+### Fixed
+
+- `unifi_check_updates` missed UniFi OS and Network application updates ([#123](https://github.com/mattoddie/unifi-mcp/issues/123)). Network 11 removed the endpoint it used, and UniFi OS was never checked. If the console doesn't answer, the status is now `unknown` with the reason, and the console is no longer counted as an up-to-date device.
+- `unifi_get_system_info` leaves out `update_available` and `update_downloaded` when they are `false` on a UniFi OS console, where an update can still be waiting.
+- `unifi_get_firmware_status` says that the console's own UniFi OS updates aren't in its list.
+
 ## [0.11.0] - 2026-12-26
 
 This release hides more secrets, stops traffic rules from reaching everyone by accident, and asks you to confirm deletes that are hard to undo. It has **breaking changes**: see Changed below. unifi-mcp still has 148 tools (60 read, 59 write and 29 delete) and 5 prompts.

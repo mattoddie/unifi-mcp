@@ -70,6 +70,7 @@ type Mock struct {
 	loginCount int
 	store      map[string][]any
 	handlers   []route
+	console    map[string]Handler
 	delays     []delay
 	observers  []func(Request)
 	nextID     int
@@ -77,7 +78,7 @@ type Mock struct {
 
 // New starts a mock controller. Close it with m.Close().
 func New(opts Options) *Mock {
-	m := &Mock{opts: opts, sessions: map[string]bool{}, store: map[string][]any{}, nextID: 1}
+	m := &Mock{opts: opts, sessions: map[string]bool{}, store: map[string][]any{}, console: map[string]Handler{}, nextID: 1}
 	m.Seed("rest", "wlanconf", `[{"_id":"w1","name":"Home","enabled":true,"security":"wpapsk","x_passphrase":"hunter22"}]`)
 	m.Seed("v2", "trafficrules", `[{"_id":"t1","description":"Block games","enabled":true}]`)
 	m.Server = httptest.NewUnstartedServer(http.HandlerFunc(m.serve))
@@ -101,6 +102,14 @@ func (m *Mock) On(method, pattern string, fn Handler) *Mock {
 	m.mu.Lock()
 	defer m.mu.Unlock()
 	m.handlers = append(m.handlers, route{method, regexp.MustCompile(pattern), fn})
+	return m
+}
+
+// OnConsole answers GET requests to a UniFi OS path outside the Network application, e.g. /api/controllers.
+func (m *Mock) OnConsole(path string, fn Handler) *Mock {
+	m.mu.Lock()
+	defer m.mu.Unlock()
+	m.console[path] = fn
 	return m
 }
 
@@ -335,6 +344,16 @@ func (m *Mock) route(r *http.Request, path string, body any) (int, any, http.Hea
 	prefix := ""
 	if os {
 		prefix = "/proxy/network"
+	}
+	m.mu.Lock()
+	console := m.console[path]
+	m.mu.Unlock()
+	if os && console != nil && r.Method == http.MethodGet {
+		if !m.authorized(r) {
+			return 401, ojson.New("error", "unauthorized"), nil
+		}
+		status, payload := console(body, nil, nil)
+		return status, payload, nil
 	}
 	if !strings.HasPrefix(path, prefix+"/") {
 		return 404, ojson.New("error", "not found"), nil

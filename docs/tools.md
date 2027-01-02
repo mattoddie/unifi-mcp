@@ -61,7 +61,7 @@ List the controller's sites with id, name, description, role and device_count. P
 
 🟢 read
 
-Get the controller's own details (stat/sysinfo): Network application version, hostname, timezone, uptime and whether an application update is available. To check application and device firmware updates together use unifi_check_updates. For each device's firmware use unifi_get_firmware_status.
+Get the controller's own details (stat/sysinfo): Network application version, hostname, timezone and uptime. To check for updates use unifi_check_updates. For each device's firmware use unifi_get_firmware_status.
 
 | Argument | Type | Required | Description |
 |---|---|---|---|
@@ -146,7 +146,7 @@ Ask the controller to re-check Ubiquiti's servers for new device firmware (cmd/p
 
 🟢 read
 
-List each device's model and firmware version, whether an upgrade is available (and to which version) or running, with the number of upgradable devices; include_available adds the firmware images the controller can install. Availability is as of the controller's last check with Ubiquiti. To make it check again first, run unifi_refresh_firmware. unifi_check_updates also covers Network application updates.
+List each device's model and firmware version, whether an upgrade is available (and to which version) or running, with the number of upgradable devices; include_available adds the firmware images the controller can install. Availability is as of the controller's last check with Ubiquiti. To make it check again first, run unifi_refresh_firmware. unifi_check_updates also covers UniFi OS and application updates.
 
 | Argument | Type | Required | Description |
 |---|---|---|---|
@@ -2366,7 +2366,7 @@ Delete a stored backup file. Asks the user to confirm first (or needs confirm: t
 
 🟢 read
 
-Check for updates in one call: the latest Network application version the controller knows of (controller), the devices with a firmware upgrade (current and available version) and how many are up to date. To make the controller re-check Ubiquiti's servers for device firmware first, run unifi_refresh_firmware. For every device's firmware use unifi_get_firmware_status.
+Check for updates in one call: UniFi OS, the Network application, the console's other applications, and the devices with a firmware upgrade (current and available version), with how many are up to date. A status of unknown means the check failed, not that there is no update: tell the user the reason. To make the controller re-check Ubiquiti's servers for device firmware first, run unifi_refresh_firmware. For every device's firmware use unifi_get_firmware_status.
 
 | Argument | Type | Required | Description |
 |---|---|---|---|
