@@ -211,7 +211,7 @@ func registerDevices(c *Context) {
 		Description: "List each device's model and firmware version, whether an upgrade is available (and to which version) or running, with the number of upgradable devices; include_available adds the firmware images the controller can install. Availability is as of the controller's last check with Ubiquiti.",
 		Hints: []Hint{
 			seeTool("unifi_refresh_firmware", "To make it check again first, run unifi_refresh_firmware."),
-			seeTool("unifi_check_updates", "unifi_check_updates also covers Network application updates."),
+			seeTool("unifi_check_updates", "unifi_check_updates also covers UniFi OS and application updates."),
 		},
 		Input: props(
 			siteArg(),
@@ -249,6 +249,7 @@ func registerDevices(c *Context) {
 						"upgradable", up,
 						"upgrade_to_firmware", ojson.If(up, d.Get("upgrade_to_firmware"), U),
 						"upgrading", ojson.OrUndefined(ojson.StrictEq(d.Get("state"), 4.0)),
+						"note", ojson.If(consoleDevice(client, d) && !up, "This is the console: its UniFi OS updates aren't shown here, see unifi_check_updates", U),
 					)
 				}),
 				"available", available,

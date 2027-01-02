@@ -27,9 +27,9 @@ func registerOverview(c *Context) {
 
 	c.add(Def{
 		Toolset: "overview", Name: "unifi_get_system_info", Title: "Get controller system info",
-		Description: "Get the controller's own details (stat/sysinfo): Network application version, hostname, timezone, uptime and whether an application update is available.",
+		Description: "Get the controller's own details (stat/sysinfo): Network application version, hostname, timezone and uptime.",
 		Hints: []Hint{
-			seeTool("unifi_check_updates", "To check application and device firmware updates together use unifi_check_updates."),
+			seeTool("unifi_check_updates", "To check for updates use unifi_check_updates."),
 			seeTool("unifi_get_firmware_status", "For each device's firmware use unifi_get_firmware_status."),
 		},
 		Input: props(siteArg()),
@@ -38,7 +38,19 @@ func registerOverview(c *Context) {
 			if err != nil {
 				return nil, err
 			}
-			return ojson.Coalesce(first(res), ojson.New()), nil
+			info, ok := ojson.AsObj(first(res))
+			if !ok {
+				return ojson.New(), nil
+			}
+			if client.IsUnifiOS() {
+				// The console manages the updates, so these can be false while one is waiting.
+				for _, k := range []string{"update_available", "update_downloaded"} {
+					if ojson.StrictEq(info.Get(k), false) {
+						info = info.Without(k)
+					}
+				}
+			}
+			return info, nil
 		},
 	})
 
